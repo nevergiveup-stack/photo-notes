@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 6;
+const VERSION = 7;
 const $ = id => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>';
 const COLORS = ['#e8bdb5', '#b9b4d6', '#a6c4b3', '#9cbfd2', '#e6c49f', '#ddd096', '#7fa9a3', '#caa9b7'];
@@ -11,7 +11,7 @@ const DEFAULTS = [['book', '書單'], ['movie', '電影'], ['food', '餐廳'], [
 const MAX_EDGE = 1600, TARGET = 220e3, PAGE = 60;
 
 const items = new Map();
-let topics = DEFAULTS, limit = PAGE, account = null, syncing = false, syncError = '', syncTimer;
+let topics = DEFAULTS, limit = PAGE, account = null, folderId = '', syncing = false, syncError = '', syncTimer;
 const ui = { topic: 'all', status: 'open', view: 'gallery', range: 'any', sort: 'new', last: 'book' };
 try { Object.assign(ui, JSON.parse(localStorage.getItem('pn-ui'))); } catch {}
 const keepUi = () => { try { localStorage.setItem('pn-ui', JSON.stringify(ui)); } catch {} };
@@ -276,9 +276,9 @@ async function saveTopic(t) {
   await DB.setKv('topics', topics); tell(); scheduleSync(); render();
 }
 async function load() {
-  const [list, saved, who] = await Promise.all([DB.all(), DB.kv('topics'), DB.kv('account')]);
+  const [list, saved, who, dir] = await Promise.all([DB.all(), DB.kv('topics'), DB.kv('account'), DB.kv('folder')]);
   items.clear(); for (const i of list) items.set(i.id, i);
-  topics = saved || DEFAULTS; account = who || null;
+  topics = saved || DEFAULTS; account = who || null; folderId = dir || '';
 }
 const channel = 'BroadcastChannel' in window ? new BroadcastChannel('photo-notes') : null;
 const tell = () => channel?.postMessage(1);
@@ -456,6 +456,7 @@ function drawSettings() {
     : `還沒登入，照片暫時只存在這個瀏覽器。${used}`;
   $('version').textContent = `版本 ${VERSION}`;
   $('storeActions').replaceChildren(...(!Drive.enabled ? [] : [
+    folderId ? el('a', { className: 'pill', textContent: '開啟 Drive 資料夾', target: '_blank', rel: 'noopener', href: `https://drive.google.com/drive/folders/${encodeURIComponent(folderId)}` }) : null,
     el('button', { className: 'btn', textContent: account ? '立即同步' : '登入 Google', onclick: connect }),
     account ? el('button', { className: 'btn', textContent: '登出', onclick: guard(signOut) }) : null].filter(Boolean)));
 }

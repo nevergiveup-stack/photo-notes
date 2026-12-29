@@ -127,8 +127,10 @@ const Drive = (() => {
   async function run() {
     const files = await mine('photo');
     const folderId = await folder();
+    await DB.setKv('folder', folderId);
     const topics = await syncTopics(folderId);
-    const name = id => topics.find(t => t.id === id && !t.deleted)?.name || '';
+    const names = topics.length ? topics : DEFAULTS; // 還沒改過主題時用預設名稱
+    const name = id => names.find(t => t.id === id && !t.deleted)?.name || '';
     const local = new Map((await DB.all()).map(i => [i.id, i]));
     const seen = new Set();
 
