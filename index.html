@@ -14,7 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400..900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <header id="band" class="wrap">
@@ -45,6 +45,7 @@
     </div>
   </div>
   <nav id="tabs" aria-label="主題"></nav>
+  <nav id="subs" aria-label="子清單" hidden></nav>
 </header>
 
 <main class="wrap">
@@ -90,6 +91,7 @@
     <div class="shot"><img id="composeImg" alt="要加入的照片"></div>
     <p class="small" id="composeSize"></p>
     <div class="chips" id="composeTopics" role="radiogroup" aria-label="主題"></div>
+    <div class="chips subs" id="composeSubs" role="radiogroup" aria-label="子清單"></div>
     <label for="composeNote">說明（可不填）</label>
     <textarea id="composeNote" rows="3" placeholder="為什麼想記下來？在哪裡看到的？"></textarea>
     <p id="composeError" class="danger" role="alert" hidden></p>
@@ -101,6 +103,7 @@
   <header><button class="pill" id="detailDone"></button><button class="pill" id="detailClose">關閉</button></header>
   <div class="shot"><img id="detailImg" alt=""></div>
   <div class="chips" id="detailTopics" role="radiogroup" aria-label="主題"></div>
+  <div class="chips subs" id="detailSubs" role="radiogroup" aria-label="子清單"></div>
   <label for="detailNote">說明</label>
   <textarea id="detailNote" rows="3" placeholder="加上說明"></textarea>
   <div class="row"><label for="detailDate">日期</label><input type="date" id="detailDate"><span class="small" id="detailSize"></span></div>
@@ -124,12 +127,12 @@
   <p class="small"><a href="privacy.html" target="_blank" rel="noopener">隱私說明</a>　<span id="version"></span></p>
 </dialog>
 
-<dialog id="ask" aria-labelledby="askText"><p id="askText"></p><div class="row"><button class="btn" id="askNo">取消</button><button class="btn go" id="askYes"></button></div></dialog>
+<dialog id="ask" aria-labelledby="askText"><form id="askForm"><p id="askText"></p><input id="askInput" maxlength="12" autocomplete="off" aria-labelledby="askText" hidden><div class="row"><button type="button" class="btn" id="askNo">取消</button><button class="btn go" id="askYes"></button></div></form></dialog>
 
-<script src="config.js?v=9"></script>
-<script src="db.js?v=9"></script>
-<script src="drive.js?v=9"></script>
-<script src="samples.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="config.js?v=10"></script>
+<script src="db.js?v=10"></script>
+<script src="drive.js?v=10"></script>
+<script src="samples.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

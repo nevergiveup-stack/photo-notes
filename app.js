@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 8;
+const VERSION = 9;
 const $ = id => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>';
 const COLORS = ['#e8bdb5', '#b9b4d6', '#a6c4b3', '#9cbfd2', '#e6c49f', '#ddd096', '#7fa9a3', '#caa9b7'];
@@ -12,7 +12,7 @@ const MAX_EDGE = 1600, TARGET = 220e3, PAGE = 60;
 
 const items = new Map();
 let topics = DEFAULTS, limit = PAGE, account = null, folderId = '', syncing = false, syncError = '', syncTimer;
-const ui = { topic: 'all', status: 'open', view: 'gallery', range: 'any', sort: 'new', last: 'book' };
+const ui = { topic: 'all', sub: 'all', status: 'open', view: 'gallery', range: 'any', sort: 'new', last: 'book' };
 try { Object.assign(ui, JSON.parse(localStorage.getItem('pn-ui'))); } catch {}
 const keepUi = () => { try { localStorage.setItem('pn-ui', JSON.stringify(ui)); } catch {} };
 
@@ -27,7 +27,10 @@ function el(tag, props = {}, ...kids) {
   return e;
 }
 const newId = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
-const live = () => topics.filter(t => !t.deleted);
+// 主題和子清單存在同一份清單裡；有 parent 的是子清單。
+const live = () => topics.filter(t => !t.deleted && !t.parent);
+const subsOf = id => id ? topics.filter(t => !t.deleted && t.parent === id) : [];
+const subOf = it => subsOf(it.topic).find(s => s.id === it.sub);
 const topicOf = id => live().find(t => t.id === id) || { id: '', name: '未分類', color: NONE };
 const newColor = c => COLORS[OLD.indexOf(c)] || c;
 const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? newColor(c) : NONE;
@@ -53,13 +56,21 @@ function toast(text, undo) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').hidden = true, undo ? 6500 : 4000);
 }
-const ask = (text, yes) => new Promise(ok => {
+// 有給 input 時會多一個輸入框，回傳輸入的文字；取消回傳 false。
+const ask = (text, yes, input) => new Promise(ok => {
+  const box = $('askInput');
   $('askText').textContent = text; $('askYes').textContent = yes;
+  box.hidden = input == null; box.value = ''; box.placeholder = input || '';
   let v = false;
-  $('askYes').onclick = () => { v = true; $('ask').close(); };
-  $('askNo').onclick = () => $('ask').close();
+  $('askForm').onsubmit = e => {
+    e.preventDefault();
+    v = input == null ? true : box.value.trim();
+    if (v) $('ask').close(); else box.focus();
+  };
+  $('askNo').onclick = () => { v = false; $('ask').close(); };
   $('ask').onclose = () => ok(v);
   $('ask').showModal();
+  if (input != null) box.focus();
 });
 // 包住會寫入資料的動作：失敗時一定讓使用者知道，不會默默遺失。
 const guard = fn => async (...a) => {
@@ -138,17 +149,19 @@ function matches() {
     if (i.deleted) return false;
     const t = topicOf(i.topic);
     if (ui.topic !== 'all' && t.id !== ui.topic) return false;
+    if (ui.topic !== 'all' && ui.sub !== 'all' && (subOf(i)?.id || 'none') !== ui.sub) return false;
     if (ui.status !== 'all' && !!i.done !== (ui.status === 'done')) return false;
     if (i.created < a || i.created >= b) return false;
-    const text = `${i.note} ${t.name} ${ymd(i.created)} ${dayText(i.created)}`.toLowerCase();
+    const text = `${i.note} ${t.name} ${subOf(i)?.name || ''} ${ymd(i.created)} ${dayText(i.created)}`.toLowerCase();
     return words.every(w => text.includes(w));
   }).sort((x, y) => (ui.sort === 'new' ? -1 : 1) * (x.created - y.created));
 }
 const tick = it => el('button', {
   className: 'tick', aria: { pressed: !!it.done, label: it.done ? '改回未完成' : '標記完成' }, onclick: () => setDone(it.id, !it.done),
 }, el('span', { innerHTML: CHECK }));
-const meta = it => { const t = topicOf(it.topic); return el('div', { className: 'meta', css: { '--c': safeColor(t.color) } }, el('i'), el('span', { textContent: `${t.name}　${dayText(it.created)}` })); };
-const label = it => `${it.note || '沒有說明'}，${topicOf(it.topic).name}，${dayText(it.created)}`;
+const place = it => [topicOf(it.topic).name, subOf(it)?.name].filter(Boolean).join('・');
+const meta = it => { const t = topicOf(it.topic); return el('div', { className: 'meta', css: { '--c': safeColor(t.color) } }, el('i'), el('span', { textContent: `${place(it)}　${dayText(it.created)}` })); };
+const label = it => `${it.note || '沒有說明'}，${place(it)}，${dayText(it.created)}`;
 const columns = () => Math.max(2, Math.min(6, Math.floor(($('results').clientWidth || innerWidth) / 230)));
 
 function gallery(list) {
@@ -180,7 +193,7 @@ function listing(list) {
 function empty(total) {
   const box = el('div', { className: 'empty' });
   if (total) box.append(el('h2', { textContent: ui.status === 'open' && !$('q').value && ui.range === 'any' ? '這裡沒有未完成的照片' : '沒有符合的照片' }),
-    el('button', { className: 'btn', textContent: '清除篩選', onclick: () => { $('q').value = ''; Object.assign(ui, { topic: 'all', status: 'all', range: 'any' }); render(); } }));
+    el('button', { className: 'btn', textContent: '清除篩選', onclick: () => { $('q').value = ''; Object.assign(ui, { topic: 'all', sub: 'all', status: 'all', range: 'any' }); render(); } }));
   else {
     const way = [['拍照', '用這裡的相機拍，照片不會進手機相簿。'], ['貼上', 'iPhone 截圖後選「拷貝並刪除」，再按下方的貼上。電腦直接按 Ctrl+V 或 ⌘V。'], ['選照片', '從相簿或電腦挑選，也可以把圖片拖進來。']];
     box.append(el('h2', { textContent: '拍下第一張想記住的東西' }), el('dl', {}, ...way.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])),
@@ -197,13 +210,18 @@ function render() {
   if (!tabs.some(t => t.id === ui.topic)) ui.topic = 'all';
   const cur = tabs.find(t => t.id === ui.topic);
   document.documentElement.style.setProperty('--topic', safeColor(cur.color));
+  const inTab = all.filter(i => ui.topic === 'all' || topicOf(i.topic).id === ui.topic);
+  const subs = ui.topic === 'all' ? [] : subsOf(ui.topic);
+  const choices = !subs.length ? [] : [{ id: 'all', name: '全部' }, ...subs, ...(inTab.some(i => !subOf(i)) ? [{ id: 'none', name: '未分' }] : [])];
+  if (!choices.some(s => s.id === ui.sub)) ui.sub = 'all';
+  drawSubs(choices);
   $('heading').textContent = cur.name;
-  const inTopic = all.filter(i => ui.topic === 'all' || topicOf(i.topic).id === ui.topic), open = inTopic.filter(i => !i.done).length;
-  $('count').textContent = inTopic.length ? `${open} 張未完成，共 ${inTopic.length} 張` : '還沒有照片';
+  const inTopic = inTab.filter(i => ui.sub === 'all' || (subOf(i)?.id || 'none') === ui.sub), open = inTopic.filter(i => !i.done).length;
+  $('count').textContent = (ui.sub === 'all' ? '' : `${choices.find(s => s.id === ui.sub).name}：`) + (inTopic.length ? `${open} 張未完成，共 ${inTopic.length} 張` : '還沒有照片');
 
   const x = $('tabs').scrollLeft;
   $('tabs').replaceChildren(...tabs.map(t => el('button', { textContent: t.name, css: { '--c': safeColor(t.color) }, aria: { current: t.id === ui.topic }, onclick: e => {
-    ui.topic = t.id; limit = PAGE; render();
+    ui.topic = t.id; ui.sub = 'all'; limit = PAGE; render();
     $('tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   } })));
   $('tabs').append(el('button', { className: 'plus', textContent: '新增主題', onclick: () => { openSettings(); $('topicNew').focus(); } }));
@@ -219,6 +237,15 @@ function render() {
   $('tools').hidden = !all.length;
   notice(all);
   syncButton();
+}
+function drawSubs(choices) {
+  const topic = live().find(t => t.id === ui.topic);
+  $('subs').hidden = !topic;
+  if (!topic) return;
+  const x = $('subs').scrollLeft;
+  $('subs').replaceChildren(...choices.map(s => el('button', { textContent: s.name, aria: { current: s.id === ui.sub }, onclick: () => { ui.sub = s.id; limit = PAGE; render(); } })),
+    el('button', { className: 'plus', textContent: '新增子清單', onclick: guard(async () => { const id = await newSub(topic.id); if (id) { ui.sub = id; render(); } }) }));
+  $('subs').scrollLeft = x;
 }
 let noticeText = '';
 function notice(all) {
@@ -275,6 +302,16 @@ async function saveTopic(t) {
   topics = Drive.mergeTopics(await DB.kv('topics') || topics, [{ ...t, updated: Date.now() }]);
   await DB.setKv('topics', topics); tell(); scheduleSync(); render();
 }
+// 回傳子清單的 id；同名的直接沿用，取消則回傳空字串。
+async function newSub(parent) {
+  const name = await ask(`在「${topicOf(parent).name}」底下新增子清單`, '新增', '例如：台南');
+  if (!name) return '';
+  const same = subsOf(parent).find(s => s.name === name);
+  if (same) return same.id;
+  const id = newId().slice(0, 8);
+  await saveTopic({ id, name, parent, color: NONE, pos: Date.now() });
+  return id;
+}
 async function load() {
   const [list, saved, who, dir] = await Promise.all([DB.all(), DB.kv('topics'), DB.kv('account'), DB.kv('folder')]);
   items.clear(); for (const i of list) items.set(i.id, i);
@@ -289,7 +326,19 @@ function chips(box, current, pick) {
   const list = live(), id = list.some(t => t.id === current) ? current : '';
   box.replaceChildren(...[...list, topicOf('')].map(t => el('button', { type: 'button', role: 'radio', textContent: t.name, css: { '--c': safeColor(t.color) }, aria: { checked: t.id === id }, onclick: () => { chips(box, t.id, pick); pick(t.id); } })));
 }
-const pending = []; let shot = null, shotUrl = '', chosen = '';
+// 主題加上底下的子清單。換主題時，子清單會重設為不指定。
+function placePicker(topicBox, subBox, topic, sub, pick) {
+  let now = topic;
+  chips(topicBox, topic, t => { if (t === now) return; now = t; drawSub(t, ''); pick(t, ''); });
+  const drawSub = (t, cur) => {
+    const list = subsOf(t), id = list.some(s => s.id === cur) ? cur : '';
+    subBox.hidden = !topicOf(t).id; subBox.style.setProperty('--c', safeColor(topicOf(t).color));
+    subBox.replaceChildren(...(list.length ? [{ id: '', name: '不指定' }, ...list] : []).map(s => el('button', { type: 'button', role: 'radio', textContent: s.name, aria: { checked: s.id === id }, onclick: () => { drawSub(t, s.id); pick(t, s.id); } })),
+      el('button', { type: 'button', className: 'plus', textContent: '新增子清單', onclick: guard(async () => { const n = await newSub(t); if (n) { drawSub(t, n); pick(t, n); } }) }));
+  };
+  drawSub(topic, sub);
+}
+const pending = []; let shot = null, shotUrl = '', chosen = '', chosenSub = '';
 const enqueue = guard(async (files, note = '') => {
   const pics = [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(f.name || ''));
   if (!pics.length) return toast('沒有找到圖片');
@@ -306,7 +355,8 @@ async function next() {
     $('composeSize').textContent = f.size ? `${sizeText(f.size)}，壓縮後 ${sizeText(shot.blob.size)}` : `壓縮後 ${sizeText(shot.blob.size)}`;
     $('composeNote').value = note; $('composeError').hidden = true;
     chosen = live().some(t => t.id === ui.topic) ? ui.topic : live().some(t => t.id === ui.last) ? ui.last : '';
-    chips($('composeTopics'), chosen, id => chosen = id);
+    chosenSub = chosen === ui.topic && subsOf(chosen).some(s => s.id === ui.sub) ? ui.sub : '';
+    placePicker($('composeTopics'), $('composeSubs'), chosen, chosenSub, (t, s) => { chosen = t; chosenSub = s; });
     if (!$('compose').open) $('compose').showModal();
     $('compose').scrollTop = 0;
     return;
@@ -318,7 +368,7 @@ $('composeSave').onclick = async () => {
   const b = $('composeSave'), err = $('composeError');
   b.disabled = true; b.textContent = '存檔中…'; err.hidden = true;
   try {
-    await addItem(shot, chosen, $('composeNote').value.trim());
+    await addItem(shot, chosen, $('composeNote').value.trim(), { sub: chosenSub });
     shot = null;
   } catch (e) {
     console.error(e);
@@ -419,7 +469,7 @@ function openDetail(id) {
   $('detailDone').textContent = it.done ? '改回未完成' : '標記完成';
   $('detailSize').textContent = sizeText(it.size);
   $('detailDrive').hidden = !it.driveId; $('detailDrive').href = `https://drive.google.com/file/d/${encodeURIComponent(it.driveId)}/view`;
-  chips($('detailTopics'), it.topic, guard(t => change(id, { topic: t })));
+  placePicker($('detailTopics'), $('detailSubs'), it.topic, it.sub, guard((t, s) => change(id, { topic: t, sub: s })));
   $('detail').showModal(); $('detail').scrollTop = 0; $('detailClose').focus();
 }
 const saveNote = guard(async () => {
@@ -439,7 +489,7 @@ $('detailDate').onchange = guard(async () => {
 
 /* ---------- 管理 ---------- */
 function drawSettings() {
-  $('topicRows').replaceChildren(...live().map(t => el('div', { className: 'topicRow' },
+  $('topicRows').replaceChildren(...live().flatMap(t => [el('div', { className: 'topicRow' },
     el('button', { type: 'button', className: 'swatch', css: { '--c': safeColor(t.color) }, aria: { label: `更換「${t.name}」的顏色` }, onclick: guard(async () => {
       await saveTopic({ ...t, color: COLORS[(COLORS.indexOf(newColor(t.color)) + 1) % COLORS.length] }); drawSettings(); }) }),
     el('input', { value: t.name, maxLength: 12, aria: { label: '主題名稱' }, onchange: guard(async e => {
@@ -447,7 +497,15 @@ function drawSettings() {
     el('button', { type: 'button', className: 'pill danger', textContent: '刪除', aria: { label: `刪除「${t.name}」` }, onclick: guard(async () => {
       const n = [...items.values()].filter(i => i.topic === t.id && !i.deleted).length;
       if (n && !await ask(`刪除「${t.name}」？裡面的 ${n} 張照片會移到未分類。`, '刪除主題')) return;
-      await saveTopic({ ...t, deleted: true }); drawSettings(); }) }))));
+      await saveTopic({ ...t, deleted: true }); drawSettings(); }) })),
+    ...subsOf(t.id).map(s => el('div', { className: 'topicRow sub' },
+      el('input', { value: s.name, maxLength: 12, aria: { label: `「${t.name}」的子清單名稱` }, onchange: guard(async e => {
+        const name = e.target.value.trim(); if (name) await saveTopic({ ...s, name }); drawSettings(); }) }),
+      el('button', { type: 'button', className: 'pill danger', textContent: '刪除', aria: { label: `刪除子清單「${s.name}」` }, onclick: guard(async () => {
+        const n = [...items.values()].filter(i => i.topic === t.id && i.sub === s.id && !i.deleted).length;
+        if (n && !await ask(`刪除子清單「${s.name}」？裡面的 ${n} 張照片會留在「${t.name}」。`, '刪除子清單')) return;
+        await saveTopic({ ...s, deleted: true }); drawSettings(); }) }))),
+    el('button', { type: 'button', className: 'plus subAdd', textContent: '新增子清單', aria: { label: `在「${t.name}」底下新增子清單` }, onclick: guard(async () => { if (await newSub(t.id)) drawSettings(); }) })]));
   const real = [...items.values()].filter(i => !i.deleted && !i.sample), total = real.reduce((s, i) => s + i.size, 0);
   const used = real.length ? `共 ${real.length} 張，占 ${sizeText(total)}。` : '';
   const waitingUp = real.filter(i => i.dirty).length;

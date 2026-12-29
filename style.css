@@ -26,15 +26,28 @@ button:active{translate:0 1px}
 .top{position:relative;display:flex;gap:10px;align-items:flex-start;padding:clamp(20px,3vw,34px)}
 .title{flex:1}
 h1{font-size:clamp(38px,6vw,56px);line-height:1.1;font-weight:800;overflow-wrap:anywhere}
-#count{margin-top:6px;font-weight:500;min-height:25px}
+#count{white-space:nowrap;margin-top:6px;font-weight:500;min-height:25px}
 #tabs{display:flex;gap:12px;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding:20px 16px 14px}
 #tabs::-webkit-scrollbar{display:none}
 #tabs button,.chips button{display:inline-flex;align-items:center;gap:9px;flex:none;min-height:46px;padding:0 18px 0 13px;border-radius:23px;background:linear-gradient(145deg,#fffaf5,#eadfd4);box-shadow:var(--up);font-weight:600}
 #tabs button::before,.chips button::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--ball),var(--c);box-shadow:1px 3px 5px #7d644f59}
 #tabs button[aria-current=true],.chips button[aria-checked=true]{background:var(--c);box-shadow:var(--in);font-weight:800}
 
-#tabs .plus{padding-left:18px;background:none;box-shadow:none;color:var(--soft)}
+.plus{color:var(--soft);font-weight:600;min-height:44px}
+.plus::before{content:"+ ";font-size:18px}
+#tabs .plus{padding-left:18px;background:none;box-shadow:none}
 #tabs .plus::before{content:"+";width:auto;height:auto;background:none;box-shadow:none;font-size:20px;line-height:1}
+#subs{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:-4px -16px 0;padding:0 16px 12px}
+#subs::-webkit-scrollbar{display:none}
+#subs button,.chips.subs button{flex:none;min-height:44px;padding:0 16px;border-radius:22px;background:var(--panel);box-shadow:none;font-weight:600;white-space:nowrap}
+#subs button[aria-current=true],.chips.subs button[aria-checked=true]{background:var(--c,var(--topic));box-shadow:var(--in);font-weight:800}
+.chips.subs button::before{display:none}
+#subs .plus,.chips.subs .plus{background:none;padding-inline:8px}
+.chips.subs .plus::before{display:inline;content:"+";width:auto;height:auto;background:none;box-shadow:none;font-size:18px}
+.chips.subs{margin-top:12px;padding-top:12px;border-top:1px solid #a88f7a4d;gap:10px}
+.topicRow.sub{padding-left:52px}
+.subAdd{display:block;margin:0 0 14px 52px;padding:0 8px}
+#askInput{width:100%;margin-top:14px}
 
 a{color:inherit}
 #notice{margin-top:6px;padding:2px 18px;background:var(--panel);border-radius:22px;box-shadow:var(--in);font-size:15px}

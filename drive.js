@@ -87,16 +87,16 @@ const Drive = (() => {
   const num = v => Number(v) || 0;
   const fromFile = f => {
     const p = f.appProperties;
-    return { topic: p.t || '', note: f.description || '', created: num(p.c), done: num(p.d), updated: num(p.u),
+    return { topic: p.t || '', sub: p.s || '', note: f.description || '', created: num(p.c), done: num(p.d), updated: num(p.u),
       w: num(p.w) || 3, h: num(p.h) || 4, size: num(f.size), type: f.mimeType, driveId: f.id };
   };
-  const toMeta = (it, topicName) => {
+  const toMeta = (it, topicName, subName) => {
     const d = new Date(it.created), z = n => String(n).padStart(2, '0');
-    const text = [topicName, it.note.replace(/\s+/g, ' ').slice(0, 40)].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g, '');
+    const text = [topicName, subName, it.note.replace(/\s+/g, ' ').slice(0, 40)].filter(Boolean).join(' ').replace(/[\\/:*?"<>|]/g, '');
     return {
       name: `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${text}`.trim() + (it.type === 'image/webp' ? '.webp' : '.jpg'),
       description: it.note,
-      appProperties: { pn: 'photo', id: it.id, t: it.topic, c: String(it.created), d: String(it.done), u: String(it.updated), w: String(it.w), h: String(it.h) },
+      appProperties: { pn: 'photo', id: it.id, t: it.topic, s: it.sub || '', c: String(it.created), d: String(it.done), u: String(it.updated), w: String(it.w), h: String(it.h) },
     };
   };
 
@@ -142,7 +142,7 @@ const Drive = (() => {
       const r = fromFile(f), l = local.get(id);
       if (!l) { await DB.add({ id, ...r, dirty: false }); continue; }
       const wins = i => !i.deleted && (i.dirty ? r.updated > i.updated : r.updated >= i.updated);
-      const differs = i => i.driveId !== r.driveId || (wins(i) && ['topic', 'note', 'created', 'done', 'updated'].some(k => i[k] !== r[k]));
+      const differs = i => i.driveId !== r.driveId || (wins(i) && ['topic', 'sub', 'note', 'created', 'done', 'updated'].some(k => (i[k] ?? '') !== r[k]));
       if (differs(l)) await DB.patch(id, i => wins(i) ? { ...i, ...r, dirty: false } : { ...i, driveId: r.driveId });
     }
 
@@ -167,7 +167,7 @@ const Drive = (() => {
         if (it.driveId) await send(`${API}/files/${it.driveId}`, 'PATCH', { trashed: true }).catch(e => { if (e.status !== 404) throw e; });
         await DB.remove(id);
       } else if (it.dirty) {
-        const meta = toMeta(it, name(it.topic));
+        const meta = toMeta(it, name(it.topic), name(it.topic) && name(it.sub));
         let f;
         if (it.driveId) f = await send(`${API}/files/${it.driveId}?fields=id`, 'PATCH', meta);
         else {
