@@ -11,9 +11,18 @@
 ## 接上 Google Drive
 
 1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立專案，啟用 Google Drive API。
-2. 設定 OAuth 同意畫面（External），範圍只加 `https://www.googleapis.com/auth/drive.file`。
-3. 建立「網頁應用程式」的 OAuth 用戶端 ID，「已授權的 JavaScript 來源」填 `https://nevergiveup-stack.github.io`。
-4. 把用戶端 ID 填進 `config.js`。用戶端 ID 是公開資訊；不要把用戶端密鑰放進來，這個工具用不到。
+2. 在 [Google Auth Platform](https://console.cloud.google.com/auth/overview) 填基本資料，目標對象選「外部」。
+3. 在[品牌](https://console.cloud.google.com/auth/branding)填：
+   - 首頁：`https://nevergiveup-stack.github.io/photo-notes/`
+   - 隱私權政策：`https://nevergiveup-stack.github.io/photo-notes/privacy.html`
+   - 服務條款（要求時才填）：`https://nevergiveup-stack.github.io/photo-notes/terms.html`
+   - 已授權網域：`nevergiveup-stack.github.io`
+   - 標誌先留空。
+4. 在[目標對象](https://console.cloud.google.com/auth/audience)發布應用程式。還不能發布時，先把自己加為測試使用者。
+5. 建立「網頁應用程式」的 OAuth 用戶端 ID，「已授權的 JavaScript 來源」填 `https://nevergiveup-stack.github.io`。
+6. 把用戶端 ID 填進 `config.js`。用戶端 ID 是公開資訊；不要把用戶端密鑰放進來，這個工具用不到。
+
+只使用 `https://www.googleapis.com/auth/drive.file` 這個範圍。
 
 ## 檔案
 
