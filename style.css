@@ -85,7 +85,7 @@ textarea{width:100%;resize:vertical;line-height:1.5}
 #add{position:fixed;z-index:5;left:50%;translate:-50% 0;bottom:calc(16px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;gap:4px;padding:6px;border-radius:40px;background:linear-gradient(145deg,#fffaf5,#e9ddd1);box-shadow:0 12px 30px #5b463673,0 0 0 1px #ffffff99,inset 1px 2px 2px #fff,inset -2px -3px 5px #a88f7a40}
 #add button{min-height:52px;min-width:84px;padding:0 14px;border-radius:30px;font-weight:700;white-space:nowrap}
 #add .main{background:linear-gradient(145deg,#548577,#38665a);color:#fff;box-shadow:3px 6px 12px #4f6d6280,inset 1px 1px 2px #ffffff80,inset -2px -3px 5px #1d3f3659;min-width:104px;font-size:18px}
-#toast{position:fixed;z-index:6;left:50%;translate:-50% 0;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fdf8f3;border-radius:24px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);min-height:48px}
+#toast{position:fixed;z-index:6;inset:auto;margin:0;border:0;overflow:visible;left:50%;translate:-50% 0;bottom:calc(96px + env(safe-area-inset-bottom,0px));background:var(--ink);color:#fdf8f3;border-radius:24px;padding:6px 8px 6px 18px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 32px);min-height:48px}
 #toast button{font-weight:800;min-height:44px;padding:0 12px;text-decoration:underline}
 #drop{position:fixed;inset:12px;z-index:9;display:grid;place-items:center;border-radius:20px;background:var(--topic);color:var(--on);font-size:32px;font-weight:800;opacity:.94;pointer-events:none}
 
@@ -103,6 +103,7 @@ dialog .btn.go{width:100%;margin-top:16px}
 #detail .shot img{max-height:60dvh}
 .chips{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
 .danger{color:#9c2f33}
+#composeError{margin-top:14px;font-weight:600;overflow-wrap:anywhere}
 .topicRow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .topicRow input,#topicNew{flex:1}
 .swatch{width:44px;height:44px;border-radius:50%;background:var(--ball),var(--c);box-shadow:2px 4px 8px #7d644f66;flex:none}

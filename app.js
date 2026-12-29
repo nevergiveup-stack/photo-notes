@@ -1,4 +1,5 @@
 'use strict';
+const VERSION = 4;
 const $ = id => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>';
 const COLORS = ['#e8bdb5', '#b9b4d6', '#a6c4b3', '#9cbfd2', '#e6c49f', '#ddd096', '#7fa9a3', '#caa9b7'];
@@ -25,6 +26,7 @@ function el(tag, props = {}, ...kids) {
   e.append(...kids.filter(k => k != null));
   return e;
 }
+const newId = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const live = () => topics.filter(t => !t.deleted);
 const topicOf = id => live().find(t => t.id === id) || { id: '', name: '未分類', color: NONE };
 const newColor = c => COLORS[OLD.indexOf(c)] || c;
@@ -46,6 +48,8 @@ function toast(text, undo) {
   s.textContent = text; b.hidden = !undo;
   b.onclick = () => { $('toast').hidden = true; undo(); };
   $('toast').hidden = false;
+  // 放到最上層，否則會被開著的視窗蓋住
+  if ($('toast').showPopover) { if ($('toast').matches(':popover-open')) $('toast').hidePopover(); $('toast').showPopover(); }
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $('toast').hidden = true, undo ? 6500 : 4000);
 }
@@ -250,7 +254,7 @@ async function purge() {
 }
 async function addItem(shot, topic, note, extra) {
   const now = Date.now();
-  const it = { id: crypto.randomUUID(), topic, note, created: now, done: 0, updated: now, w: shot.w, h: shot.h, size: shot.blob.size, type: shot.blob.type, driveId: '', dirty: true, ...extra };
+  const it = { id: newId(), topic, note, created: now, done: 0, updated: now, w: shot.w, h: shot.h, size: shot.blob.size, type: shot.blob.type, driveId: '', dirty: true, ...extra };
   await DB.add(it, shot.blob);
   items.set(it.id, it);
   return it;
@@ -300,7 +304,7 @@ async function next() {
     $('composeImg').src = shotUrl = URL.createObjectURL(shot.blob);
     $('composeTitle').textContent = pending.length ? `新增照片，還有 ${pending.length} 張` : '新增照片';
     $('composeSize').textContent = f.size ? `${sizeText(f.size)}，壓縮後 ${sizeText(shot.blob.size)}` : `壓縮後 ${sizeText(shot.blob.size)}`;
-    $('composeNote').value = note;
+    $('composeNote').value = note; $('composeError').hidden = true;
     chosen = live().some(t => t.id === ui.topic) ? ui.topic : live().some(t => t.id === ui.last) ? ui.last : '';
     chips($('composeTopics'), chosen, id => chosen = id);
     if (!$('compose').open) $('compose').showModal();
@@ -309,18 +313,25 @@ async function next() {
   }
   shot = null; $('compose').close();
 }
-$('composeSave').onclick = guard(async () => {
+$('composeSave').onclick = async () => {
   if (!shot) return;
-  $('composeSave').disabled = true;
+  const b = $('composeSave'), err = $('composeError');
+  b.disabled = true; b.textContent = '存檔中…'; err.hidden = true;
   try {
     await addItem(shot, chosen, $('composeNote').value.trim());
-    shot = null; ui.last = chosen;
-    if (ui.status === 'done') ui.status = 'open';
-    tell(); render(); toast('存好了'); scheduleSync();
-    navigator.storage?.persist?.().catch(() => {});
-    await next();
-  } finally { $('composeSave').disabled = false; }
-});
+    shot = null;
+  } catch (e) {
+    console.error(e);
+    err.textContent = `沒有存成功，照片還在這裡，可以再按一次。原因：${e?.name === 'QuotaExceededError' ? '這台裝置的空間不足' : `${e?.name || ''} ${e?.message || e}`}`;
+    err.hidden = false; err.scrollIntoView({ block: 'nearest' });
+    return;
+  } finally { b.disabled = false; b.textContent = '存起來'; }
+  ui.last = chosen;
+  if (ui.status === 'done') ui.status = 'open';
+  await guard(next)();
+  tell(); render(); toast('存好了'); scheduleSync();
+  try { navigator.storage?.persist?.()?.catch(() => {}); } catch {}
+};
 $('composeSkip').onclick = guard(next);
 $('compose').addEventListener('cancel', e => { e.preventDefault(); if (!$('composeNote').value.trim() && !pending.length) guard(next)(); });
 $('compose').querySelector('form').onsubmit = e => e.preventDefault();
@@ -428,6 +439,7 @@ function drawSettings() {
   $('store').textContent = !Drive.enabled ? `試用中，照片只存在這個瀏覽器，清除瀏覽資料就會消失。${used}`
     : account ? `存在 ${account} 的 Google Drive「照片筆記」資料夾。${used}${waitingUp ? `還有 ${waitingUp} 張等待上傳。` : ''}`
     : `還沒登入，照片暫時只存在這個瀏覽器。${used}`;
+  $('version').textContent = `版本 ${VERSION}`;
   $('storeActions').replaceChildren(...(!Drive.enabled ? [] : [
     el('button', { className: 'btn', textContent: account ? '立即同步' : '登入 Google', onclick: connect }),
     account ? el('button', { className: 'btn', textContent: '登出', onclick: guard(signOut) }) : null].filter(Boolean)));
@@ -440,7 +452,7 @@ $('topicForm').onsubmit = guard(async e => {
   const name = $('topicNew').value.trim(); if (!name) return;
   if (live().some(t => t.name === name)) return toast('已經有這個主題');
   const used = live().map(t => newColor(t.color));
-  await saveTopic({ id: crypto.randomUUID().slice(0, 8), name, color: COLORS.find(c => !used.includes(c)) || COLORS[topics.length % COLORS.length], pos: Date.now() });
+  await saveTopic({ id: newId().slice(0, 8), name, color: COLORS.find(c => !used.includes(c)) || COLORS[topics.length % COLORS.length], pos: Date.now() });
   $('topicNew').value = ''; drawSettings();
 });
 
