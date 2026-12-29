@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 4;
+const VERSION = 5;
 const $ = id => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>';
 const COLORS = ['#e8bdb5', '#b9b4d6', '#a6c4b3', '#9cbfd2', '#e6c49f', '#ddd096', '#7fa9a3', '#caa9b7'];
@@ -372,19 +372,34 @@ document.addEventListener('visibilitychange', () => {
 /* 貼上、選檔、拖放 */
 const pasteEnd = files => { if ($('paste').open) $('paste').close(); enqueue(files); };
 document.addEventListener('paste', e => {
-  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
-  if (files.length) { e.preventDefault(); if (!$('detail').open && !$('settings').open) pasteEnd(files); }
-  else if ($('paste').open) { e.preventDefault(); toast('剪貼簿裡沒有圖片'); }
+  const d = e.clipboardData, files = [...(d?.files || [])];
+  if (!files.length) for (const i of d?.items || []) if (i.kind === 'file') files.push(i.getAsFile());
+  const pics = files.filter(f => f?.type.startsWith('image/'));
+  if (pics.length) { e.preventDefault(); if (!$('detail').open && !$('settings').open) pasteEnd(pics); }
+  // 拿不到檔案時，讓瀏覽器先把內容貼進框裡，再從框裡找圖片
+  else if ($('paste').open) setTimeout(fromBox, 100);
 });
-$('pasteBox').addEventListener('input', () => $('pasteBox').replaceChildren());
+const fromBox = guard(async () => {
+  const src = $('pasteBox').querySelector('img')?.src || '';
+  const pic = /^(blob|data):/.test(src) ? await (await fetch(src)).blob() : null;
+  $('pasteBox').replaceChildren();
+  if (pic) pasteEnd([pic]); else toast('剪貼簿裡沒有圖片');
+});
 $('pasteClose').onclick = () => $('paste').close();
+// 電腦上直接按快捷鍵最快。Mac 的 Safari 讀剪貼簿時一定會多跳一個「貼上」小標籤，網頁關不掉，所以改成請使用者按 ⌘V。
+const desktop = matchMedia('(hover: hover) and (pointer: fine)').matches && !navigator.maxTouchPoints;
+const mac = /Mac/.test(navigator.platform), keys = mac ? '⌘V' : 'Ctrl+V';
+const safari = /^((?!chrome|chromium|android|edg|firefox).)*safari/i.test(navigator.userAgent);
+if (desktop) { $('addPaste').append(el('kbd', { textContent: keys })); $('pasteHint').textContent = `按 ${keys} 就會加入。下次不用先按「貼上」，在這個頁面直接按 ${keys} 也可以。`; }
+const askPaste = () => { $('paste').showModal(); $('pasteBox').focus(); };
 $('addPaste').onclick = async () => {
+  if (desktop && safari) return askPaste();
   try {
     const out = [];
     for (const c of await navigator.clipboard.read()) { const t = c.types.find(t => t.startsWith('image/')); if (t) out.push(await c.getType(t)); }
     if (out.length) return enqueue(out);
     toast('剪貼簿裡沒有圖片');
-  } catch { $('paste').showModal(); $('pasteBox').focus(); }
+  } catch { askPaste(); }
 };
 $('addFile').onclick = () => $('file').click();
 $('file').onchange = () => { const f = [...$('file').files]; $('file').value = ''; if (f.length) enqueue(f); };

@@ -14,7 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400..900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header id="band" class="wrap">
@@ -109,7 +109,7 @@
 <dialog id="paste" aria-label="貼上截圖">
   <header><h2>貼上截圖</h2><button class="pill" id="pasteClose">關閉</button></header>
   <div id="pasteBox" contenteditable="true" inputmode="none" role="textbox" aria-label="貼上圖片的位置"></div>
-  <p class="small">手機：在框內長按，再選「貼上」。電腦：按 Ctrl+V 或 ⌘V。</p>
+  <p id="pasteHint">在框內長按，再選「貼上」。</p>
 </dialog>
 
 <dialog id="settings" aria-labelledby="setTitle">
@@ -125,10 +125,10 @@
 
 <dialog id="ask" aria-labelledby="askText"><p id="askText"></p><div class="row"><button class="btn" id="askNo">取消</button><button class="btn go" id="askYes"></button></div></dialog>
 
-<script src="config.js?v=4"></script>
-<script src="db.js?v=4"></script>
-<script src="drive.js?v=4"></script>
-<script src="samples.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="config.js?v=5"></script>
+<script src="db.js?v=5"></script>
+<script src="drive.js?v=5"></script>
+<script src="samples.js?v=5"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
