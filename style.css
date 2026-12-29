@@ -5,7 +5,7 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;background:var(--bg)}
-body{margin:0;min-height:100vh;background:linear-gradient(160deg,#efe5dc,#e0d2c5 60%,#d8cabc);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip;padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+body{margin:0;min-height:100vh;background:linear-gradient(160deg,#efe5dc,#e0d2c5 60%,#d8cabc);color:var(--ink);font:500 16px/1.55 "Chiron GoRound TC",system-ui,-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;overflow-x:clip;padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;touch-action:manipulation}
 :focus-visible{outline:3px solid #2f6f8f;outline-offset:2px}
@@ -32,6 +32,9 @@ h1{font-size:clamp(38px,6vw,56px);line-height:1.1;font-weight:800;overflow-wrap:
 #tabs button,.chips button{display:inline-flex;align-items:center;gap:9px;flex:none;min-height:46px;padding:0 18px 0 13px;border-radius:23px;background:linear-gradient(145deg,#fffaf5,#eadfd4);box-shadow:var(--up);font-weight:600}
 #tabs button::before,.chips button::before{content:"";width:20px;height:20px;border-radius:50%;background:var(--ball),var(--c);box-shadow:1px 3px 5px #7d644f59}
 #tabs button[aria-current=true],.chips button[aria-checked=true]{background:var(--c);box-shadow:var(--in);font-weight:800}
+
+#tabs .plus{padding-left:18px;background:none;box-shadow:none;color:var(--soft)}
+#tabs .plus::before{content:"+";width:auto;height:auto;background:none;box-shadow:none;font-size:20px;line-height:1}
 
 a{color:inherit}
 #notice{margin-top:6px;padding:2px 18px;background:var(--panel);border-radius:22px;box-shadow:var(--in);font-size:15px}

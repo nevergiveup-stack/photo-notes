@@ -202,6 +202,7 @@ function render() {
     ui.topic = t.id; limit = PAGE; render();
     $('tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   } })));
+  $('tabs').append(el('button', { className: 'plus', textContent: '新增主題', onclick: () => { openSettings(); $('topicNew').focus(); } }));
   $('tabs').scrollLeft = x;
   for (const g of ['status', 'view']) for (const b of $(g).children) b.setAttribute('aria-pressed', b.dataset.v === ui[g]);
   $('range').value = ui.range; $('sort').value = ui.sort; $('custom').hidden = ui.range !== 'custom';
@@ -431,7 +432,8 @@ function drawSettings() {
     el('button', { className: 'btn', textContent: account ? '立即同步' : '登入 Google', onclick: connect }),
     account ? el('button', { className: 'btn', textContent: '登出', onclick: guard(signOut) }) : null].filter(Boolean)));
 }
-$('manage').onclick = () => { drawSettings(); $('settings').showModal(); };
+const openSettings = () => { drawSettings(); $('settings').showModal(); };
+$('manage').onclick = openSettings;
 $('setClose').onclick = () => $('settings').close();
 $('topicForm').onsubmit = guard(async e => {
   e.preventDefault();
