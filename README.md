@@ -1,37 +1,56 @@
 # 照片筆記
 
-把想看的書、電影、店家、待辦拍下來或貼上截圖，加上主題與說明，之後用畫廊或條列找回來。
+把想看的書、電影、店家、待辦拍下來，加上一句說明，之後就找得到。
 
-網址：<https://nevergiveup-stack.github.io/photo-notes/>
+不用安裝，手機和電腦都能用，完全免費。
 
-- 純靜態網頁，沒有伺服器、沒有建置步驟。推到 `main` 就會更新 GitHub Pages。
-- 照片縮到長邊 1600 px，存成 WebP（Safari 不支援輸出 WebP，改存 JPEG）。
-- `config.js` 的 `clientId` 留空是試用模式，資料只存在瀏覽器；填入後可登入 Google，存到各自的 Drive。
+**[打開照片筆記](https://nevergiveup-stack.github.io/photo-notes/?openExternalBrowser=1)**
 
-## 接上 Google Drive
+![照片筆記的畫面，內容是範例照片](docs/desktop.jpg)
 
-1. 在 [Google Cloud Console](https://console.cloud.google.com/) 建立專案，啟用 Google Drive API。
-2. 在 [Google Auth Platform](https://console.cloud.google.com/auth/overview) 填基本資料，目標對象選「外部」。
-3. 在[品牌](https://console.cloud.google.com/auth/branding)填：
-   - 首頁：`https://nevergiveup-stack.github.io/photo-notes/`
-   - 隱私權政策：`https://nevergiveup-stack.github.io/photo-notes/privacy.html`
-   - 服務條款（要求時才填）：`https://nevergiveup-stack.github.io/photo-notes/terms.html`
-   - 已授權網域：`nevergiveup-stack.github.io`
-   - 標誌先留空。
-4. 在[目標對象](https://console.cloud.google.com/auth/audience)發布應用程式。還不能發布時，先把自己加為測試使用者。
-5. 建立「網頁應用程式」的 OAuth 用戶端 ID，「已授權的 JavaScript 來源」填 `https://nevergiveup-stack.github.io`。
-6. 把用戶端 ID 填進 `config.js`。用戶端 ID 是公開資訊；不要把用戶端密鑰放進來，這個工具用不到。
+## 開始使用
 
-只使用 `https://www.googleapis.com/auth/drive.file` 這個範圍。
+1. **打開[這個連結](https://nevergiveup-stack.github.io/photo-notes/?openExternalBrowser=1)**，用 Safari 或 Chrome 都可以。
+2. **按右上角的「登入 Google」**，照畫面登入。問到 Google Drive 權限時，請允許；有勾選框就勾起來。
+3. **右上角出現「已同步」就完成了**，可以開始拍照。
 
-## 檔案
+手機和電腦登入同一個帳號，照片就會同步。
 
-| 檔案 | 用途 |
-| --- | --- |
-| `app.js` | 畫面、拍照、貼上、篩選 |
-| `drive.js` | Google 登入與 Drive 同步 |
-| `db.js` | 瀏覽器內的資料庫 |
-| `sw.js` | 離線開啟、接收 Android 分享的圖片 |
-| `style.css` | 外觀，顏色集中在最上面的變數 |
+## 怎麼用
 
-每張照片在 Drive 是一個圖檔：說明在檔案的「說明」欄，主題、日期、完成狀態在 `appProperties`。同一張照片在兩台裝置都改過時，以較晚的修改為準。
+- **加照片**：直接拍照、貼上截圖，或從相簿選照片。
+- **寫說明**：寫下為什麼想記住它，也可以不寫。
+- **選主題**：書單、電影、餐廳、待辦、想買，也可以自己新增、改名或刪除。
+- **找照片**：點主題、搜尋文字或選日期，用畫廊或條列檢視。
+- **標記完成**：書借到了、店去過了，按照片右上角的圓圈就會收起來。
+
+### 像 App 一樣使用
+
+- **iPhone**：用 Safari 打開，按「分享」，再選「加入主畫面」。
+- **Android**：用 Chrome 打開，從選單選「加到主畫面」或「安裝」。
+
+## 常見問題
+
+**別人看得到我的照片嗎？**<br>
+看不到。照片和說明存在你自己的 Google Drive「照片筆記」資料夾，製作者也看不到。這個工具只能存取它自己建立的檔案，看不到你 Drive 裡的其他東西。詳見[隱私說明](https://nevergiveup-stack.github.io/photo-notes/privacy.html)。
+
+**要付費嗎？**<br>
+不用。照片會占用你自己的 Google Drive 空間，不過存檔前會先壓縮，一張通常只有一兩百 KB。
+
+**會和手機相簿混在一起嗎？**<br>
+用工具裡的「拍照」不會。截圖的話，iPhone 可以在截圖後選「拷貝並刪除」，再到工具裡貼上；Android 的截圖通常會留在相簿，要自己刪。
+
+**為什麼又要我登入？**<br>
+登入大約一小時會過期，右上角出現「重新登入」時按一下就好。這段時間拍的照片會先留在裝置上，登入後自動補傳。
+
+**怎麼刪除照片？**<br>
+兩種方式都可以：在工具裡打開照片按「刪除」，或直接到 Google Drive 的「照片筆記」資料夾刪掉。在 Drive 刪掉的照片，下次同步後也會從工具裡消失。刪除的照片會先進 Drive 的垃圾桶，30 天內可以救回。
+
+**在 LINE 裡打開不能登入？**<br>
+Google 不允許在 LINE 內建的瀏覽器登入，請改用 Safari 或 Chrome 打開。
+
+用了有什麼想法，歡迎直接告訴我。
+
+---
+
+程式架構與自行架設的方法，請看[開發說明](docs/development.md)。

@@ -149,12 +149,13 @@ const Drive = (() => {
     // 2. 清單裡不見的檔案：逐一確認真的被刪除，才從這台裝置移除
     const known = [...local.values()].filter(i => i.driveId && !i.deleted);
     const missing = known.filter(i => !seen.has(i.id));
-    const gone = [];
+    const gone = []; let lost = 0;
     for (const i of missing) {
-      const f = await json(`${API}/files/${i.driveId}?fields=trashed`).catch(e => { if (e.status === 404) return { trashed: true }; throw e; });
+      const f = await json(`${API}/files/${i.driveId}?fields=trashed`).catch(e => { if (e.status === 404) { lost++; return { trashed: true }; } throw e; });
       if (f.trashed) gone.push(i.id);
     }
-    if (gone.length > 2 && gone.length === known.length) throw new Error('Drive 裡找不到任何照片，先保留這台裝置的資料');
+    // 在垃圾桶裡的是使用者自己刪的；全部都查無檔案則可能是授權失效，先不動
+    if (lost > 2 && lost === known.length) throw new Error('Drive 裡找不到任何照片，先保留這台裝置的資料');
     for (const id of gone) await DB.remove(id);
 
     // 3. 把這台裝置的變更送上去
