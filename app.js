@@ -1,0 +1,514 @@
+'use strict';
+const $ = id => document.getElementById(id);
+const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>';
+const COLORS = ['#ff9f87', '#b8a4ff', '#8bd6a4', '#86c5ff', '#ffb3dc', '#ffb454', '#6fd8d3', '#c9d25b'];
+const ALL = '#ffd447', NONE = '#c9c6d1';
+const DEFAULTS = [['book', '書單'], ['movie', '電影'], ['food', '餐廳'], ['todo', '待辦'], ['shop', '想買']]
+  .map(([id, name], i) => ({ id, name, color: COLORS[i], pos: i, updated: 0 }));
+const MAX_EDGE = 1600, TARGET = 220e3, PAGE = 60;
+
+const items = new Map();
+let topics = DEFAULTS, limit = PAGE, account = null, syncing = false, syncError = '', syncTimer;
+const ui = { topic: 'all', status: 'open', view: 'gallery', range: 'any', sort: 'new', last: 'book' };
+try { Object.assign(ui, JSON.parse(localStorage.getItem('pn-ui'))); } catch {}
+const keepUi = () => { try { localStorage.setItem('pn-ui', JSON.stringify(ui)); } catch {} };
+
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'css') for (const [n, x] of Object.entries(v)) e.style.setProperty(n, x);
+    else if (k === 'aria') for (const [n, x] of Object.entries(v)) e.setAttribute('aria-' + n, x);
+    else e[k] = v;
+  }
+  e.append(...kids.filter(k => k != null));
+  return e;
+}
+const live = () => topics.filter(t => !t.deleted);
+const topicOf = id => live().find(t => t.id === id) || { id: '', name: '未分類', color: NONE };
+const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : NONE;
+const pad = n => String(n).padStart(2, '0');
+const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const midnight = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+const dayText = t => {
+  const d = new Date(t), now = new Date();
+  const base = `${d.getMonth() + 1}月${d.getDate()}日`;
+  return ymd(d) === ymd(now) ? '今天' : d.getFullYear() === now.getFullYear() ? base : `${d.getFullYear()}年${base}`;
+};
+const sizeText = n => n < 1e6 ? `${Math.max(1, Math.round(n / 1000))} KB` : `${(n / 1e6).toFixed(1)} MB`;
+
+/* ---------- 提示與確認 ---------- */
+let toastTimer;
+function toast(text, undo) {
+  const [s, b] = $('toast').children;
+  s.textContent = text; b.hidden = !undo;
+  b.onclick = () => { $('toast').hidden = true; undo(); };
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').hidden = true, undo ? 6500 : 4000);
+}
+const ask = (text, yes) => new Promise(ok => {
+  $('askText').textContent = text; $('askYes').textContent = yes;
+  let v = false;
+  $('askYes').onclick = () => { v = true; $('ask').close(); };
+  $('askNo').onclick = () => $('ask').close();
+  $('ask').onclose = () => ok(v);
+  $('ask').showModal();
+});
+// 包住會寫入資料的動作：失敗時一定讓使用者知道，不會默默遺失。
+const guard = fn => async (...a) => {
+  try { return await fn(...a); }
+  catch (e) { console.error(e); toast(e?.name === 'QuotaExceededError' ? '這台裝置的空間不足，沒有存成功' : `沒有成功：${e?.message || '請再試一次'}`); }
+};
+
+/* ---------- 圖片 ---------- */
+const urls = new Map();
+let running = 0; const queue = [];
+const slot = async fn => {
+  if (running >= 4) await new Promise(r => queue.push(r));
+  running++;
+  try { return await fn(); } finally { running--; queue.shift()?.(); }
+};
+async function urlOf(it) {
+  if (urls.has(it.id)) return urls.get(it.id);
+  let b = await DB.blob(it.id);
+  if (!b && it.driveId && Drive.ready()) {
+    b = await slot(() => Drive.download(it.driveId));
+    await DB.putBlob(it.id, b);
+  }
+  if (!b) return null;
+  if (!urls.has(it.id)) urls.set(it.id, URL.createObjectURL(b));
+  return urls.get(it.id);
+}
+const seer = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  seer.unobserve(e.target);
+  const { img, it, wait } = e.target.pn;
+  const fail = () => { wait.textContent = Drive.enabled && !Drive.ready() ? '登入後顯示' : '讀不到圖片'; };
+  urlOf(it).then(u => { if (u) { img.src = u; img.hidden = false; wait.remove(); } else fail(); }, fail);
+}), { rootMargin: '600px' });
+function picture(it, tag, props = {}) {
+  const img = el('img', { alt: '', hidden: true, decoding: 'async' }), wait = el('span', { className: 'wait' });
+  const p = el(tag, { className: 'pic', ...props }, img, wait);
+  p.pn = { img, it, wait };
+  seer.observe(p);
+  return p;
+}
+
+async function decode(file) {
+  try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch {}
+  const u = URL.createObjectURL(file);
+  try { const i = new Image(); i.src = u; await i.decode(); return i; }
+  catch { throw new Error('這個檔案不是能讀取的圖片'); }
+  finally { setTimeout(() => URL.revokeObjectURL(u), 1e4); }
+}
+async function shrink(src) {
+  const W = src.videoWidth || src.naturalWidth || src.width, H = src.videoHeight || src.naturalHeight || src.height;
+  const k = Math.min(1, MAX_EDGE / Math.max(W, H));
+  const c = el('canvas', { width: Math.max(1, Math.round(W * k)), height: Math.max(1, Math.round(H * k)) }), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, c.width, c.height);
+  const enc = (type, q) => new Promise(ok => c.toBlob(ok, type, q));
+  // Safari 不支援輸出 WebP，會改給 PNG；這時改用 JPEG。
+  let type = 'image/webp', blob = await enc(type, .74);
+  if (blob?.type !== type) blob = await enc(type = 'image/jpeg', .72);
+  for (const q of [.6, .48]) if (blob && blob.size > TARGET) blob = await enc(type, q);
+  if (!blob) throw new Error('圖片處理失敗');
+  return { blob, w: c.width, h: c.height };
+}
+
+/* ---------- 篩選與畫面 ---------- */
+function matches() {
+  const words = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  let a = -Infinity, b = Infinity;
+  const day = midnight(ymd(Date.now()));
+  if (ui.range === 'year') a = new Date(new Date().getFullYear(), 0, 1).getTime();
+  else if (ui.range === 'custom') {
+    if ($('from').value) a = midnight($('from').value);
+    if ($('to').value) { const d = new Date(midnight($('to').value)); b = d.setDate(d.getDate() + 1); }
+  } else if (ui.range !== 'any') { const d = new Date(day); a = d.setDate(d.getDate() - Number(ui.range)); }
+  return [...items.values()].filter(i => {
+    if (i.deleted) return false;
+    const t = topicOf(i.topic);
+    if (ui.topic !== 'all' && t.id !== ui.topic) return false;
+    if (ui.status !== 'all' && !!i.done !== (ui.status === 'done')) return false;
+    if (i.created < a || i.created >= b) return false;
+    const text = `${i.note} ${t.name} ${ymd(i.created)} ${dayText(i.created)}`.toLowerCase();
+    return words.every(w => text.includes(w));
+  }).sort((x, y) => (ui.sort === 'new' ? -1 : 1) * (x.created - y.created));
+}
+const tick = it => el('button', {
+  className: 'tick', aria: { pressed: !!it.done, label: it.done ? '改回未完成' : '標記完成' }, onclick: () => setDone(it.id, !it.done),
+}, el('span', { innerHTML: CHECK }));
+const meta = it => { const t = topicOf(it.topic); return el('div', { className: 'meta', css: { '--c': safeColor(t.color) } }, el('i'), el('span', { textContent: `${t.name}　${dayText(it.created)}` })); };
+const label = it => `${it.note || '沒有說明'}，${topicOf(it.topic).name}，${dayText(it.created)}`;
+const columns = () => Math.max(2, Math.min(6, Math.floor(($('results').clientWidth || innerWidth) / 220)));
+
+function gallery(list) {
+  const cols = Array.from({ length: columns() }, () => ({ h: 0, e: el('div', { className: 'col' }) }));
+  for (const it of list) {
+    const c = cols.reduce((m, x) => x.h < m.h - .01 ? x : m);
+    const ratio = Math.min(1.7, Math.max(.6, it.h / it.w)); // 太長的截圖只露出上半部
+    c.h += ratio + .4;
+    const pic = picture(it, 'button', { onclick: () => openDetail(it.id), aria: { label: label(it) } });
+    pic.style.aspectRatio = 1 / ratio;
+    pic.firstChild.style.objectPosition = 'top';
+    c.e.append(el('article', { className: 'card' + (it.done ? ' isdone' : '') }, pic, tick(it), it.note ? el('p', { textContent: it.note }) : null, meta(it)));
+  }
+  return el('div', { className: 'gallery' }, ...cols.map(c => c.e));
+}
+function listing(list) {
+  const root = el('div', { className: 'list' }); let last;
+  for (const it of list) {
+    if (ymd(it.created) !== last) {
+      last = ymd(it.created);
+      root.append(el('h2', { textContent: `${dayText(it.created)}　週${'日一二三四五六'[new Date(it.created).getDay()]}` }));
+    }
+    root.append(el('article', { className: 'item' + (it.done ? ' isdone' : '') }, tick(it),
+      el('button', { className: 'open', onclick: () => openDetail(it.id), aria: { label: label(it) } }, picture(it, 'span'),
+        el('div', {}, el('p', { textContent: it.note || '沒有說明' }), meta(it)))));
+  }
+  return root;
+}
+function empty(total) {
+  const box = el('div', { className: 'empty' });
+  if (total) box.append(el('h2', { textContent: ui.status === 'open' && !$('q').value && ui.range === 'any' ? '這裡沒有未完成的照片' : '沒有符合的照片' }),
+    el('button', { className: 'btn', textContent: '清除篩選', onclick: () => { $('q').value = ''; Object.assign(ui, { topic: 'all', status: 'all', range: 'any' }); render(); } }));
+  else {
+    const way = [['拍照', '用這裡的相機拍，照片不會進手機相簿。'], ['貼上', 'iPhone 截圖後選「拷貝並刪除」，再按下方的貼上。電腦直接按 Ctrl+V 或 ⌘V。'], ['選照片', '從相簿或電腦挑選，也可以把圖片拖進來。']];
+    box.append(el('h2', { textContent: '拍下第一張想記住的東西' }), el('dl', {}, ...way.flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })])),
+      el('button', { className: 'btn', textContent: '先放幾張範例看看', onclick: guard(addSamples) }));
+  }
+  return box;
+}
+
+function render() {
+  keepUi();
+  const all = [...items.values()].filter(i => !i.deleted);
+  const orphans = all.some(i => !topicOf(i.topic).id);
+  const tabs = [{ id: 'all', name: '全部', color: ALL }, ...live(), ...(orphans ? [topicOf('')] : [])];
+  if (!tabs.some(t => t.id === ui.topic)) ui.topic = 'all';
+  const cur = tabs.find(t => t.id === ui.topic);
+  document.documentElement.style.setProperty('--topic', safeColor(cur.color));
+  document.querySelector('meta[name=theme-color]').content = safeColor(cur.color);
+  $('heading').textContent = cur.name;
+  const inTopic = all.filter(i => ui.topic === 'all' || topicOf(i.topic).id === ui.topic), open = inTopic.filter(i => !i.done).length;
+  $('count').textContent = inTopic.length ? `${open} 張未完成，共 ${inTopic.length} 張` : '還沒有照片';
+
+  const x = $('tabs').scrollLeft;
+  $('tabs').replaceChildren(...tabs.map(t => el('button', { textContent: t.name, css: { '--c': safeColor(t.color) }, aria: { current: t.id === ui.topic }, onclick: e => {
+    ui.topic = t.id; limit = PAGE; render();
+    $('tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  } })));
+  $('tabs').scrollLeft = x;
+  for (const g of ['status', 'view']) for (const b of $(g).children) b.setAttribute('aria-pressed', b.dataset.v === ui[g]);
+  $('range').value = ui.range; $('sort').value = ui.sort; $('custom').hidden = ui.range !== 'custom';
+
+  const found = matches(), shown = found.slice(0, limit);
+  seer.disconnect();
+  $('results').replaceChildren(!found.length ? empty(all.length) : ui.view === 'list' ? listing(shown) : gallery(shown));
+  $('results').dataset.cols = columns();
+  $('more').hidden = found.length <= limit;
+  $('tools').hidden = !all.length;
+  notice(all);
+  syncButton();
+}
+let noticeText = '';
+function notice(all) {
+  const n = $('notice'), kids = [];
+  if (noticeText) kids.push(noticeText);
+  if (all.some(i => i.sample)) kids.push('目前有範例照片。', el('button', { textContent: '清除範例', onclick: guard(clearSamples) }));
+  n.replaceChildren(...kids); n.hidden = !kids.length;
+}
+
+/* ---------- 資料操作 ---------- */
+async function change(id, props) {
+  const it = await DB.patch(id, i => ({ ...i, ...props, updated: Math.max(Date.now(), i.updated + 1), dirty: true }));
+  if (it) { items.set(id, it); tell(); scheduleSync(); render(); }
+  return it;
+}
+const setDone = guard(async (id, on) => {
+  await change(id, { done: on ? Date.now() : 0 });
+  toast(on ? '已完成' : '改回未完成', () => setDone(id, !on));
+});
+const remove = guard(async id => {
+  await change(id, { deleted: Date.now() });
+  toast('已刪除', guard(async () => {
+    if (!await change(id, { deleted: 0 })) toast('已經無法復原');
+  }));
+  setTimeout(guard(purge), 9000);
+});
+// 沒有存到 Drive 的照片，過了復原時間就真正清掉；有存到 Drive 的由同步處理。
+async function purge() {
+  for (const i of await DB.all()) if (i.deleted && !i.driveId && Date.now() - i.deleted > 8000) {
+    await DB.remove(i.id); items.delete(i.id);
+    if (urls.has(i.id)) { URL.revokeObjectURL(urls.get(i.id)); urls.delete(i.id); }
+  }
+}
+async function addItem(shot, topic, note, extra) {
+  const now = Date.now();
+  const it = { id: crypto.randomUUID(), topic, note, created: now, done: 0, updated: now, w: shot.w, h: shot.h, size: shot.blob.size, type: shot.blob.type, driveId: '', dirty: true, ...extra };
+  await DB.add(it, shot.blob);
+  items.set(it.id, it);
+  return it;
+}
+async function addSamples() {
+  for (const s of SAMPLES) {
+    const c = el('canvas', { width: s.w, height: s.h }); s.draw(c.getContext('2d'));
+    const at = Date.now() - s.days * 864e5;
+    await addItem(await shrink(c), s.topic, s.note, { created: at, done: s.done ? at : 0, sample: true, dirty: false });
+  }
+  tell(); render();
+}
+async function clearSamples() {
+  for (const i of [...items.values()]) if (i.sample) { await DB.remove(i.id); items.delete(i.id); }
+  tell(); render();
+}
+async function saveTopic(t) {
+  topics = Drive.mergeTopics(await DB.kv('topics') || topics, [{ ...t, updated: Date.now() }]);
+  await DB.setKv('topics', topics); tell(); scheduleSync(); render();
+}
+async function load() {
+  const [list, saved, who] = await Promise.all([DB.all(), DB.kv('topics'), DB.kv('account')]);
+  items.clear(); for (const i of list) items.set(i.id, i);
+  topics = saved || DEFAULTS; account = who || null;
+}
+const channel = 'BroadcastChannel' in window ? new BroadcastChannel('photo-notes') : null;
+const tell = () => channel?.postMessage(1);
+if (channel) channel.onmessage = guard(async () => { await load(); render(); });
+
+/* ---------- 新增 ---------- */
+function chips(box, current, pick) {
+  const list = live(), id = list.some(t => t.id === current) ? current : '';
+  box.replaceChildren(...[...list, topicOf('')].map(t => el('button', { type: 'button', role: 'radio', textContent: t.name, css: { '--c': safeColor(t.color) }, aria: { checked: t.id === id }, onclick: () => { chips(box, t.id, pick); pick(t.id); } })));
+}
+const pending = []; let shot = null, shotUrl = '', chosen = '';
+const enqueue = guard(async (files, note = '') => {
+  const pics = [...files].filter(f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|heif|gif|avif)$/i.test(f.name || ''));
+  if (!pics.length) return toast('沒有找到圖片');
+  pending.push(...pics.map(f => ({ f, note })));
+  if (!$('compose').open) await next();
+});
+async function next() {
+  while (pending.length) {
+    const { f, note } = pending.shift();
+    try { shot = f.blob ? f : await shrink(await decode(f)); } catch (e) { toast(e.message); continue; }
+    URL.revokeObjectURL(shotUrl);
+    $('composeImg').src = shotUrl = URL.createObjectURL(shot.blob);
+    $('composeTitle').textContent = pending.length ? `新增照片，還有 ${pending.length} 張` : '新增照片';
+    $('composeSize').textContent = f.size ? `${sizeText(f.size)}，壓縮後 ${sizeText(shot.blob.size)}` : `壓縮後 ${sizeText(shot.blob.size)}`;
+    $('composeNote').value = note;
+    chosen = live().some(t => t.id === ui.topic) ? ui.topic : live().some(t => t.id === ui.last) ? ui.last : '';
+    chips($('composeTopics'), chosen, id => chosen = id);
+    if (!$('compose').open) $('compose').showModal();
+    $('compose').scrollTop = 0;
+    return;
+  }
+  shot = null; $('compose').close();
+}
+$('composeSave').onclick = guard(async () => {
+  if (!shot) return;
+  $('composeSave').disabled = true;
+  try {
+    await addItem(shot, chosen, $('composeNote').value.trim());
+    shot = null; ui.last = chosen;
+    if (ui.status === 'done') ui.status = 'open';
+    tell(); render(); toast('存好了'); scheduleSync();
+    navigator.storage?.persist?.().catch(() => {});
+    await next();
+  } finally { $('composeSave').disabled = false; }
+});
+$('composeSkip').onclick = guard(next);
+$('compose').addEventListener('cancel', e => { e.preventDefault(); if (!$('composeNote').value.trim() && !pending.length) guard(next)(); });
+$('compose').querySelector('form').onsubmit = e => e.preventDefault();
+
+/* 相機 */
+let stream = null, facing = 'environment', camRun = 0;
+const stopCam = () => { camRun++; stream?.getTracks().forEach(t => t.stop()); stream = null; $('video').srcObject = null; };
+async function startCam() {
+  stopCam();
+  const mine = camRun;
+  $('shutter').disabled = true; $('camMsg').textContent = '正在開啟相機…';
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) throw new Error('none');
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1440 } } });
+    if (mine !== camRun || !$('camera').open) return s.getTracks().forEach(t => t.stop());
+    stream = s; $('video').srcObject = s; await $('video').play();
+    $('camMsg').textContent = ''; $('shutter').disabled = false;
+  } catch (e) {
+    if (mine !== camRun) return;
+    $('camMsg').textContent = e.name === 'NotAllowedError' ? '沒有相機權限。請允許使用相機，或關閉後改用「選照片」。' : '這裡無法開啟相機，請關閉後改用「選照片」。';
+  }
+}
+$('addCamera').onclick = () => { $('camera').showModal(); startCam(); };
+$('camClose').onclick = () => $('camera').close();
+$('camera').onclose = stopCam;
+$('camFlip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam(); };
+$('shutter').onclick = guard(async () => {
+  $('shutter').disabled = true;
+  const s = await shrink($('video'));
+  $('camera').close();
+  pending.push({ f: s, note: '' }); await next();
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopCam();
+  else { if ($('camera').open) startCam(); scheduleSync(300); }
+});
+
+/* 貼上、選檔、拖放 */
+const pasteEnd = files => { if ($('paste').open) $('paste').close(); enqueue(files); };
+document.addEventListener('paste', e => {
+  const files = [...(e.clipboardData?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (files.length) { e.preventDefault(); if (!$('detail').open && !$('settings').open) pasteEnd(files); }
+  else if ($('paste').open) { e.preventDefault(); toast('剪貼簿裡沒有圖片'); }
+});
+$('pasteBox').addEventListener('input', () => $('pasteBox').replaceChildren());
+$('pasteClose').onclick = () => $('paste').close();
+$('addPaste').onclick = async () => {
+  try {
+    const out = [];
+    for (const c of await navigator.clipboard.read()) { const t = c.types.find(t => t.startsWith('image/')); if (t) out.push(await c.getType(t)); }
+    if (out.length) return enqueue(out);
+    toast('剪貼簿裡沒有圖片');
+  } catch { $('paste').showModal(); $('pasteBox').focus(); }
+};
+$('addFile').onclick = () => $('file').click();
+$('file').onchange = () => { const f = [...$('file').files]; $('file').value = ''; if (f.length) enqueue(f); };
+const hasFiles = e => e.dataTransfer?.types.includes('Files');
+addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); $('drop').hidden = false; } });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('drop').hidden = true; });
+addEventListener('drop', e => { if (hasFiles(e)) { e.preventDefault(); $('drop').hidden = true; enqueue(e.dataTransfer.files); } });
+
+/* ---------- 單張照片 ---------- */
+let shownId = '', noteTimer;
+function openDetail(id) {
+  const it = items.get(id); if (!it) return;
+  shownId = id;
+  $('detailImg').removeAttribute('src'); $('detailImg').alt = it.note || '照片';
+  urlOf(it).then(u => { if (u && shownId === id) $('detailImg').src = u; }).catch(() => toast('讀不到圖片，請確認網路與登入狀態'));
+  $('detailNote').value = it.note; $('detailDate').value = ymd(it.created);
+  $('detailDone').textContent = it.done ? '改回未完成' : '標記完成';
+  $('detailSize').textContent = sizeText(it.size);
+  $('detailDrive').hidden = !it.driveId; $('detailDrive').href = `https://drive.google.com/file/d/${encodeURIComponent(it.driveId)}/view`;
+  chips($('detailTopics'), it.topic, guard(t => change(id, { topic: t })));
+  $('detail').showModal(); $('detail').scrollTop = 0; $('detailClose').focus();
+}
+const saveNote = guard(async () => {
+  clearTimeout(noteTimer);
+  const v = $('detailNote').value.trim(), it = items.get(shownId);
+  if (it && !it.deleted && v !== it.note) await change(shownId, { note: v });
+});
+$('detailNote').oninput = () => { clearTimeout(noteTimer); noteTimer = setTimeout(saveNote, 600); };
+$('detail').addEventListener('close', saveNote);
+$('detailClose').onclick = () => $('detail').close();
+$('detailDone').onclick = () => { const it = items.get(shownId); $('detail').close(); if (it) setDone(shownId, !it.done); };
+$('detailDelete').onclick = async () => { await saveNote(); $('detail').close(); remove(shownId); };
+$('detailDate').onchange = guard(async () => {
+  const it = items.get(shownId), v = $('detailDate').value; if (!it || !v) return;
+  await change(shownId, { created: midnight(v) + (it.created - midnight(ymd(it.created))) });
+});
+
+/* ---------- 管理 ---------- */
+function drawSettings() {
+  $('topicRows').replaceChildren(...live().map(t => el('div', { className: 'topicRow' },
+    el('button', { type: 'button', className: 'swatch', css: { '--c': safeColor(t.color) }, aria: { label: `更換「${t.name}」的顏色` }, onclick: guard(async () => {
+      await saveTopic({ ...t, color: COLORS[(COLORS.indexOf(t.color) + 1) % COLORS.length] }); drawSettings(); }) }),
+    el('input', { value: t.name, maxLength: 12, aria: { label: '主題名稱' }, onchange: guard(async e => {
+      const name = e.target.value.trim(); if (name) await saveTopic({ ...t, name }); drawSettings(); }) }),
+    el('button', { type: 'button', className: 'pill danger', textContent: '刪除', aria: { label: `刪除「${t.name}」` }, onclick: guard(async () => {
+      const n = [...items.values()].filter(i => i.topic === t.id && !i.deleted).length;
+      if (n && !await ask(`刪除「${t.name}」？裡面的 ${n} 張照片會移到未分類。`, '刪除主題')) return;
+      await saveTopic({ ...t, deleted: true }); drawSettings(); }) }))));
+  const real = [...items.values()].filter(i => !i.deleted && !i.sample), total = real.reduce((s, i) => s + i.size, 0);
+  const used = real.length ? `共 ${real.length} 張，占 ${sizeText(total)}。` : '';
+  const waitingUp = real.filter(i => i.dirty).length;
+  $('store').textContent = !Drive.enabled ? `試用中，照片只存在這個瀏覽器，清除瀏覽資料就會消失。${used}`
+    : account ? `存在 ${account} 的 Google Drive「照片筆記」資料夾。${used}${waitingUp ? `還有 ${waitingUp} 張等待上傳。` : ''}`
+    : `還沒登入，照片暫時只存在這個瀏覽器。${used}`;
+  $('storeActions').replaceChildren(...(!Drive.enabled ? [] : [
+    el('button', { className: 'btn', textContent: account ? '立即同步' : '登入 Google', onclick: connect }),
+    account ? el('button', { className: 'btn', textContent: '登出', onclick: guard(signOut) }) : null].filter(Boolean)));
+}
+$('manage').onclick = () => { drawSettings(); $('settings').showModal(); };
+$('setClose').onclick = () => $('settings').close();
+$('topicForm').onsubmit = guard(async e => {
+  e.preventDefault();
+  const name = $('topicNew').value.trim(); if (!name) return;
+  if (live().some(t => t.name === name)) return toast('已經有這個主題');
+  const used = live().map(t => t.color);
+  await saveTopic({ id: crypto.randomUUID().slice(0, 8), name, color: COLORS.find(c => !used.includes(c)) || COLORS[topics.length % COLORS.length], pos: Date.now() });
+  $('topicNew').value = ''; drawSettings();
+});
+
+/* ---------- 同步 ---------- */
+function syncButton() {
+  const b = $('sync'); b.hidden = !Drive.enabled;
+  const left = [...items.values()].some(i => !i.sample && (i.dirty || i.deleted));
+  b.textContent = syncing ? '同步中' : !account ? '登入 Google' : !Drive.ready() ? '重新登入' : syncError ? '再試同步' : left ? '等待同步' : '已同步';
+}
+async function claimAccount() {
+  const who = await Drive.account(), before = await DB.kv('account');
+  if (before && before !== who) {
+    if ((await DB.all()).some(i => i.dirty && !i.sample && !i.deleted)) { Drive.signOut(); throw new Error(`這台裝置還有 ${before} 沒上傳的照片，請先用原本的帳號登入同步`); }
+    if (!await ask(`這台裝置原本用 ${before}。改用 ${who} 會清掉這台裝置上的暫存，Drive 裡的照片不受影響。`, '切換帳號')) { Drive.signOut(); return false; }
+    await DB.clear(); urls.clear();
+  }
+  await DB.setKv('account', who); account = who;
+  return true;
+}
+const connect = async () => {
+  try {
+    if (!Drive.ready()) { await Drive.signIn(account); if (!await claimAccount()) return; await load(); }
+    if ($('settings').open) $('settings').close();
+    await sync();
+  } catch (e) { toast(e.message); } finally { render(); }
+};
+async function sync() {
+  if (syncing || !Drive.enabled || !Drive.ready() || !account || !navigator.onLine) return;
+  syncing = true; syncButton();
+  try { await Drive.sync(); syncError = ''; }
+  catch (e) { console.error(e); if (syncError !== e.message) toast(e.message); syncError = e.message; }
+  syncing = false;
+  await load(); tell(); render();
+}
+function scheduleSync(ms = 1500) {
+  clearTimeout(syncTimer);
+  const del = [...items.values()].some(i => i.deleted);
+  if (Drive.enabled) syncTimer = setTimeout(sync, del ? Math.max(ms, 9000) : ms);
+}
+async function signOut() {
+  const n = [...items.values()].filter(i => i.dirty && !i.sample && !i.deleted).length;
+  if (!await ask(n ? `還有 ${n} 張沒上傳，登出會一起刪掉。確定登出？` : '登出並清掉這台裝置上的暫存？Drive 裡的照片不受影響。', '登出')) return;
+  Drive.signOut(); await DB.clear(); urls.clear(); await load(); $('settings').close(); render();
+}
+$('sync').onclick = connect;
+addEventListener('online', () => scheduleSync(300));
+
+/* ---------- 操作列 ---------- */
+for (const g of ['status', 'view']) $(g).onclick = e => { const v = e.target.dataset.v; if (v) { ui[g] = v; limit = PAGE; render(); } };
+for (const g of ['range', 'sort']) $(g).onchange = () => { ui[g] = $(g).value; limit = PAGE; render(); };
+for (const g of ['from', 'to']) $(g).onchange = render;
+$('q').oninput = () => { limit = PAGE; render(); };
+$('more').onclick = () => { limit += PAGE; render(); };
+new ResizeObserver(() => { if (ui.view === 'gallery' && String(columns()) !== $('results').dataset.cols) render(); }).observe($('results'));
+
+/* ---------- 啟動 ---------- */
+(async () => {
+  try { await load(); }
+  catch { noticeText = '這個瀏覽器不允許儲存資料（可能是無痕模式），照片會存不起來。'; }
+  render();
+  await purge().catch(() => {});
+  scheduleSync(300);
+  if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('sw.js').catch(() => {});
+  // Android：從其他 App 分享過來的圖片，由 sw.js 暫存後在這裡取出
+  if (new URLSearchParams(location.search).has('shared')) {
+    history.replaceState(null, '', location.pathname);
+    const c = await caches.open('pn-share'), files = []; let note = '';
+    for (const k of await c.keys()) {
+      const r = await c.match(k);
+      if (k.url.endsWith('/note')) note = await r.text(); else files.push(await r.blob());
+      await c.delete(k);
+    }
+    if (files.length) enqueue(files, note); else toast('分享的內容裡沒有圖片');
+  }
+})();

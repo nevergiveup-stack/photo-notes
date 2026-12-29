@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>照片筆記</title>
+<meta name="claude:search" content="照片筆記工具：拍照、貼上截圖或選照片，加上主題與說明，再用畫廊或條列檢視，依主題、日期、關鍵字與完成狀態檢索。畫面像彩色索引標籤的資料夾，標籤顏色隨主題改變。Photo notes, visual bookmarks, inspiration board.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="把想看的書、電影、店家拍下來，加上說明，之後找得到。">
+<meta name="theme-color" content="#ffd447">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="照片筆記">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="band">
+  <div class="top wrap">
+    <div class="title"><h1 id="heading">全部</h1><p id="count"></p></div>
+    <button id="sync" class="pill" hidden></button>
+    <button id="manage" class="pill">管理</button>
+  </div>
+  <nav id="tabs" class="wrap" aria-label="主題"></nav>
+</header>
+
+<main class="wrap">
+  <div id="notice" hidden></div>
+  <div id="tools">
+    <input id="q" type="search" placeholder="搜尋說明、主題" aria-label="搜尋" autocomplete="off" enterkeyhint="search">
+    <div class="seg" id="status" role="group" aria-label="完成狀態">
+      <button data-v="open">未完成</button><button data-v="done">已完成</button><button data-v="all">全部</button>
+    </div>
+    <div class="seg" id="view" role="group" aria-label="檢視方式">
+      <button data-v="gallery">畫廊</button><button data-v="list">條列</button>
+    </div>
+    <select id="range" aria-label="日期範圍">
+      <option value="any">不限日期</option><option value="0">今天</option><option value="6">最近 7 天</option>
+      <option value="29">最近 30 天</option><option value="year">今年</option><option value="custom">自訂日期</option>
+    </select>
+    <select id="sort" aria-label="排序"><option value="new">新的在前</option><option value="old">舊的在前</option></select>
+    <div id="custom" hidden><input type="date" id="from" aria-label="開始日期"><span>到</span><input type="date" id="to" aria-label="結束日期"></div>
+  </div>
+  <div id="results"></div>
+  <button id="more" class="btn" hidden>顯示更多</button>
+</main>
+
+<div id="add" role="group" aria-label="新增照片">
+  <button id="addPaste">貼上</button>
+  <button id="addCamera" class="main">拍照</button>
+  <button id="addFile">選照片</button>
+</div>
+<input id="file" type="file" accept="image/*" multiple hidden>
+<div id="drop" hidden>放開就能加入</div>
+<div id="toast" role="status" aria-live="polite" hidden><span></span><button hidden>復原</button></div>
+
+<dialog id="camera" class="full" aria-label="拍照">
+  <video id="video" playsinline muted autoplay></video>
+  <p id="camMsg"></p>
+  <div class="camBar"><button id="camClose">關閉</button><button id="shutter" aria-label="拍下照片"></button><button id="camFlip">換鏡頭</button></div>
+</dialog>
+
+<dialog id="compose" aria-labelledby="composeTitle">
+  <form method="dialog">
+    <header><h2 id="composeTitle">新增照片</h2><button type="button" class="pill" id="composeSkip">不要這張</button></header>
+    <div class="shot"><img id="composeImg" alt="要加入的照片"></div>
+    <p class="small" id="composeSize"></p>
+    <div class="chips" id="composeTopics" role="radiogroup" aria-label="主題"></div>
+    <label for="composeNote">說明（可不填）</label>
+    <textarea id="composeNote" rows="3" placeholder="為什麼想記下來？在哪裡看到的？"></textarea>
+    <button type="button" class="btn go" id="composeSave">存起來</button>
+  </form>
+</dialog>
+
+<dialog id="detail" aria-label="照片內容">
+  <header><button class="pill" id="detailDone"></button><button class="pill" id="detailClose">關閉</button></header>
+  <div class="shot"><img id="detailImg" alt=""></div>
+  <div class="chips" id="detailTopics" role="radiogroup" aria-label="主題"></div>
+  <label for="detailNote">說明</label>
+  <textarea id="detailNote" rows="3" placeholder="加上說明"></textarea>
+  <div class="row"><label for="detailDate">日期</label><input type="date" id="detailDate"><span class="small" id="detailSize"></span></div>
+  <div class="row"><a id="detailDrive" class="pill" target="_blank" rel="noopener">在 Drive 開啟</a><button class="pill danger" id="detailDelete">刪除</button></div>
+</dialog>
+
+<dialog id="paste" aria-label="貼上截圖">
+  <header><h2>貼上截圖</h2><button class="pill" id="pasteClose">關閉</button></header>
+  <div id="pasteBox" contenteditable="true" inputmode="none" role="textbox" aria-label="貼上圖片的位置"></div>
+  <p class="small">手機：在框內長按，再選「貼上」。電腦：按 Ctrl+V 或 ⌘V。</p>
+</dialog>
+
+<dialog id="settings" aria-labelledby="setTitle">
+  <header><h2 id="setTitle">管理</h2><button class="pill" id="setClose">關閉</button></header>
+  <h3>主題</h3>
+  <div id="topicRows"></div>
+  <form id="topicForm" class="row"><input id="topicNew" maxlength="12" placeholder="新主題名稱" aria-label="新主題名稱"><button class="btn">新增</button></form>
+  <h3>存放位置</h3>
+  <p id="store"></p>
+  <div class="row" id="storeActions"></div>
+  <p class="small"><a href="privacy.html" target="_blank" rel="noopener">隱私說明</a></p>
+</dialog>
+
+<dialog id="ask" aria-labelledby="askText"><p id="askText"></p><div class="row"><button class="btn" id="askNo">取消</button><button class="btn go" id="askYes"></button></div></dialog>
+
+<script src="config.js"></script>
+<script src="db.js"></script>
+<script src="drive.js"></script>
+<script src="samples.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
