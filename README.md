@@ -1,5 +1,7 @@
 # 照片筆記
 
+[English](#english)
+
 把想看的書、電影、店家、待辦拍下來，加上一句說明，之後就找得到。
 
 不用安裝，手機和電腦都能用，完全免費。
@@ -53,4 +55,59 @@ Google 不允許在 LINE 內建的瀏覽器登入，請改用 Safari 或 Chrome 
 
 ---
 
-程式架構與自行架設的方法，請看[開發說明](docs/development.md)。
+<a id="english"></a>
+
+# Photo Notes (照片筆記)
+
+Snap a photo of a book, film, restaurant or to-do you want to remember, add a short note, and find it again later.
+
+Nothing to install, works on phones and computers, and completely free. The app itself is in Traditional Chinese for now, so the button names below are shown in Chinese with their meaning.
+
+**[Open Photo Notes](https://nevergiveup-stack.github.io/photo-notes/?openExternalBrowser=1)**
+
+## Getting started
+
+1. **Open [this link](https://nevergiveup-stack.github.io/photo-notes/?openExternalBrowser=1)** in Safari or Chrome.
+2. **Tap 「登入 Google」 (Sign in with Google)** at the top right and follow the steps. When asked about Google Drive, allow access, and tick the box if there is one.
+3. **When the top right shows 「已同步」 (Synced), you're ready** to add photos.
+
+Sign in with the same account on your phone and computer, and your photos stay in sync.
+
+## How to use it
+
+- **Add a photo**: 「拍照」 (Take photo), 「貼上」 (Paste a screenshot) or 「選照片」 (Choose photos).
+- **Write a note**: jot down why you want to remember it, or leave it blank. Then tap 「存起來」 (Save).
+- **Pick a topic**: Books (書單), Films (電影), Restaurants (餐廳), To-do (待辦) and Shopping (想買) are there to start with. You can add, rename or delete topics under 「管理」 (Manage).
+- **Find a photo**: tap a topic, search the text or filter by date, and view the results as a gallery (畫廊) or a list (條列).
+- **Mark it done**: borrowed the book or tried the restaurant? Tap the circle at the top right of the photo to tuck it away.
+
+### Use it like an app
+
+- **iPhone**: open it in Safari, tap Share, then Add to Home Screen.
+- **Android**: open it in Chrome, then choose Add to Home screen or Install from the menu.
+
+## Questions
+
+**Can anyone else see my photos?**<br>
+No. Photos and notes are saved in a folder called 「照片筆記」 in your own Google Drive, and the person who made this app can't see them. The app can only reach files it created itself, not anything else in your Drive. See the [privacy notice](https://nevergiveup-stack.github.io/photo-notes/privacy.html) (in Chinese).
+
+**Does it cost anything?**<br>
+No. Photos do use your own Google Drive space, but they are compressed first, usually to 100–200 KB each.
+
+**Will these photos end up in my camera roll?**<br>
+Not if you take them with 「拍照」 in the app. For screenshots on iPhone, choose Copy and Delete after taking one, then paste it into the app. Android usually keeps screenshots in your gallery, so you would need to delete those yourself.
+
+**Why do I have to sign in again?**<br>
+Sign-in expires after about an hour. When you see 「重新登入」 (Sign in again) at the top right, just tap it. Photos you add in the meantime stay on your device and upload once you're signed in.
+
+**How do I delete a photo?**<br>
+Either open it in the app and tap 「刪除」 (Delete), or delete it from the 「照片筆記」 folder in Google Drive. Photos deleted in Drive disappear from the app at the next sync. Deleted photos go to the Drive trash first, where you can restore them for 30 days.
+
+**Can't sign in from inside LINE?**<br>
+Google doesn't allow sign-in from LINE's built-in browser. Open the link in Safari or Chrome instead.
+
+Ideas and feedback are very welcome.
+
+---
+
+Developer notes (in Chinese) / 程式架構與自行架設的方法：[開發說明](docs/development.md)
