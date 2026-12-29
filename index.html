@@ -3,25 +3,46 @@
 <head>
 <meta charset="utf-8">
 <title>照片筆記</title>
-<meta name="claude:search" content="照片筆記工具：拍照、貼上截圖或選照片，加上主題與說明，再用畫廊或條列檢視，依主題、日期、關鍵字與完成狀態檢索。畫面像彩色索引標籤的資料夾，標籤顏色隨主題改變。Photo notes, visual bookmarks, inspiration board.">
+<meta name="claude:search" content="照片筆記工具：拍照、貼上截圖或選照片，加上主題與說明，再用畫廊或條列檢視，依主題、日期、關鍵字與完成狀態檢索。畫面是奶油、鼠尾草綠、霧藍與粉色的柔和立體風格。Photo notes, visual bookmarks, inspiration board.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="description" content="把想看的書、電影、店家拍下來，加上說明，之後找得到。">
-<meta name="theme-color" content="#ffd447">
+<meta name="theme-color" content="#e6dacf">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="照片筆記">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<header id="band">
-  <div class="top wrap">
-    <div class="title"><h1 id="heading">全部</h1><p id="count"></p></div>
-    <button id="sync" class="pill" hidden></button>
-    <button id="manage" class="pill">管理</button>
+<header id="band" class="wrap">
+  <div class="hero">
+    <svg class="art" viewBox="0 0 900 340" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="gBlue" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#c3d7e0"/><stop offset="1" stop-color="#86a5b8"/></linearGradient>
+        <linearGradient id="gCream" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffdf9"/><stop offset="1" stop-color="#e2d4c7"/></linearGradient>
+        <linearGradient id="gSand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ead9cb"/><stop offset="1" stop-color="#bda592"/></linearGradient>
+        <linearGradient id="gLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#5b4636" stop-opacity=".26"/></linearGradient>
+        <radialGradient id="gBall" cx=".34" cy=".28" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#5b4636" stop-opacity=".34"/></radialGradient>
+        <filter id="soft" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="-5" dy="9" stdDeviation="11" flood-color="#6b5442" flood-opacity=".38"/></filter>
+      </defs>
+      <path d="M430 -20C600 50 540 190 610 250S860 280 920 170V-20Z" fill="url(#gBlue)"/>
+      <g filter="url(#soft)"><path d="M920 60C800 60 800 170 690 214S500 250 420 360H920Z" fill="url(#gSand)"/></g>
+      <g filter="url(#soft)"><path d="M920 118C830 122 820 214 716 250S560 280 500 360H920Z" fill="url(#gCream)"/></g>
+      <g filter="url(#soft)"><path id="dune" d="M920 172C846 178 830 252 742 282S620 312 580 360H920Z" fill="var(--topic)"/></g>
+      <path d="M920 172C846 178 830 252 742 282S620 312 580 360H920Z" fill="url(#gLight)"/>
+      <path d="M920 172C846 178 830 252 742 282S620 312 580 360" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="2.5"/>
+      <g filter="url(#soft)"><circle cx="505" cy="196" r="21" fill="#edcec8"/><rect x="352" y="252" width="104" height="38" rx="19" fill="#a9c2b5"/></g>
+      <circle cx="505" cy="196" r="21" fill="url(#gBall)"/><rect x="352" y="252" width="104" height="38" rx="19" fill="url(#gLight)"/>
+
+    </svg>
+    <div class="top">
+      <div class="title"><h1 id="heading">全部</h1><p id="count"></p></div>
+      <button id="sync" class="pill" hidden></button>
+      <button id="manage" class="pill">管理</button>
+    </div>
   </div>
-  <nav id="tabs" class="wrap" aria-label="主題"></nav>
+  <nav id="tabs" aria-label="主題"></nav>
 </header>
 
 <main class="wrap">
@@ -101,10 +122,10 @@
 
 <dialog id="ask" aria-labelledby="askText"><p id="askText"></p><div class="row"><button class="btn" id="askNo">取消</button><button class="btn go" id="askYes"></button></div></dialog>
 
-<script src="config.js"></script>
-<script src="db.js"></script>
-<script src="drive.js"></script>
-<script src="samples.js"></script>
-<script src="app.js"></script>
+<script src="config.js?v=2"></script>
+<script src="db.js?v=2"></script>
+<script src="drive.js?v=2"></script>
+<script src="samples.js?v=2"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>

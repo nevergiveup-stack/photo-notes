@@ -1,5 +1,5 @@
 // 離線時仍可開啟；有網路時一律拿最新版。另外負責接收 Android 分享過來的圖片。
-const SHELL = 'pn-shell-1';
+const SHELL = 'pn-shell-2';
 const FILES = ['./', 'style.css', 'config.js', 'db.js', 'drive.js', 'samples.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(SHELL).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
@@ -14,8 +14,8 @@ self.addEventListener('fetch', e => {
   e.respondWith((async () => {
     const c = await caches.open(SHELL);
     try {
-      const r = await fetch(e.request);
-      if (r.ok && !u.search) e.waitUntil(c.put(e.request, r.clone()));
+      const r = await fetch(u.href, { cache: 'no-cache' });
+      if (r.ok) e.waitUntil(c.put(u.origin + u.pathname, r.clone()));
       return r;
     } catch (err) {
       const hit = await c.match(e.request, { ignoreSearch: true }) || (e.request.mode === 'navigate' && await c.match('./'));

@@ -1,8 +1,10 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>';
-const COLORS = ['#ff9f87', '#b8a4ff', '#8bd6a4', '#86c5ff', '#ffb3dc', '#ffb454', '#6fd8d3', '#c9d25b'];
-const ALL = '#ffd447', NONE = '#c9c6d1';
+const COLORS = ['#e8bdb5', '#b9b4d6', '#a6c4b3', '#9cbfd2', '#e6c49f', '#ddd096', '#7fa9a3', '#caa9b7'];
+const ALL = '#a9c2b5', NONE = '#c9bfb5';
+// 第一版的主題顏色，已經存下來的主題換成對應的新色
+const OLD = ['#ff9f87', '#b8a4ff', '#8bd6a4', '#86c5ff', '#ffb3dc', '#ffb454', '#6fd8d3', '#c9d25b'];
 const DEFAULTS = [['book', '書單'], ['movie', '電影'], ['food', '餐廳'], ['todo', '待辦'], ['shop', '想買']]
   .map(([id, name], i) => ({ id, name, color: COLORS[i], pos: i, updated: 0 }));
 const MAX_EDGE = 1600, TARGET = 220e3, PAGE = 60;
@@ -25,7 +27,8 @@ function el(tag, props = {}, ...kids) {
 }
 const live = () => topics.filter(t => !t.deleted);
 const topicOf = id => live().find(t => t.id === id) || { id: '', name: '未分類', color: NONE };
-const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? c : NONE;
+const newColor = c => COLORS[OLD.indexOf(c)] || c;
+const safeColor = c => /^#[0-9a-f]{6}$/i.test(c) ? newColor(c) : NONE;
 const pad = n => String(n).padStart(2, '0');
 const ymd = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const midnight = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
@@ -142,14 +145,14 @@ const tick = it => el('button', {
 }, el('span', { innerHTML: CHECK }));
 const meta = it => { const t = topicOf(it.topic); return el('div', { className: 'meta', css: { '--c': safeColor(t.color) } }, el('i'), el('span', { textContent: `${t.name}　${dayText(it.created)}` })); };
 const label = it => `${it.note || '沒有說明'}，${topicOf(it.topic).name}，${dayText(it.created)}`;
-const columns = () => Math.max(2, Math.min(6, Math.floor(($('results').clientWidth || innerWidth) / 220)));
+const columns = () => Math.max(2, Math.min(6, Math.floor(($('results').clientWidth || innerWidth) / 230)));
 
 function gallery(list) {
   const cols = Array.from({ length: columns() }, () => ({ h: 0, e: el('div', { className: 'col' }) }));
   for (const it of list) {
     const c = cols.reduce((m, x) => x.h < m.h - .01 ? x : m);
     const ratio = Math.min(1.7, Math.max(.6, it.h / it.w)); // 太長的截圖只露出上半部
-    c.h += ratio + .4;
+    c.h += ratio + .5;
     const pic = picture(it, 'button', { onclick: () => openDetail(it.id), aria: { label: label(it) } });
     pic.style.aspectRatio = 1 / ratio;
     pic.firstChild.style.objectPosition = 'top';
@@ -190,7 +193,6 @@ function render() {
   if (!tabs.some(t => t.id === ui.topic)) ui.topic = 'all';
   const cur = tabs.find(t => t.id === ui.topic);
   document.documentElement.style.setProperty('--topic', safeColor(cur.color));
-  document.querySelector('meta[name=theme-color]').content = safeColor(cur.color);
   $('heading').textContent = cur.name;
   const inTopic = all.filter(i => ui.topic === 'all' || topicOf(i.topic).id === ui.topic), open = inTopic.filter(i => !i.done).length;
   $('count').textContent = inTopic.length ? `${open} 張未完成，共 ${inTopic.length} 張` : '還沒有照片';
@@ -412,7 +414,7 @@ $('detailDate').onchange = guard(async () => {
 function drawSettings() {
   $('topicRows').replaceChildren(...live().map(t => el('div', { className: 'topicRow' },
     el('button', { type: 'button', className: 'swatch', css: { '--c': safeColor(t.color) }, aria: { label: `更換「${t.name}」的顏色` }, onclick: guard(async () => {
-      await saveTopic({ ...t, color: COLORS[(COLORS.indexOf(t.color) + 1) % COLORS.length] }); drawSettings(); }) }),
+      await saveTopic({ ...t, color: COLORS[(COLORS.indexOf(newColor(t.color)) + 1) % COLORS.length] }); drawSettings(); }) }),
     el('input', { value: t.name, maxLength: 12, aria: { label: '主題名稱' }, onchange: guard(async e => {
       const name = e.target.value.trim(); if (name) await saveTopic({ ...t, name }); drawSettings(); }) }),
     el('button', { type: 'button', className: 'pill danger', textContent: '刪除', aria: { label: `刪除「${t.name}」` }, onclick: guard(async () => {
@@ -435,7 +437,7 @@ $('topicForm').onsubmit = guard(async e => {
   e.preventDefault();
   const name = $('topicNew').value.trim(); if (!name) return;
   if (live().some(t => t.name === name)) return toast('已經有這個主題');
-  const used = live().map(t => t.color);
+  const used = live().map(t => newColor(t.color));
   await saveTopic({ id: crypto.randomUUID().slice(0, 8), name, color: COLORS.find(c => !used.includes(c)) || COLORS[topics.length % COLORS.length], pos: Date.now() });
   $('topicNew').value = ''; drawSettings();
 });
