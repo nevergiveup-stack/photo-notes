@@ -44,6 +44,8 @@ h1{font-size:clamp(38px,6vw,56px);line-height:1.1;font-weight:800;overflow-wrap:
 .chips.subs button::before{display:none}
 #subs .plus,.chips.subs .plus{background:none;padding-inline:8px}
 .chips.subs .plus::before{display:inline;content:"+";width:auto;height:auto;background:none;box-shadow:none;font-size:18px}
+.chips .plus{background:none;box-shadow:none;padding-inline:8px}
+.chips .plus::before{width:auto;height:auto;background:none;box-shadow:none;content:"+";font-size:18px}
 .chips.subs{margin-top:12px;padding-top:12px;border-top:1px solid #a88f7a4d;gap:10px}
 .topicRow.sub{padding-left:52px}
 .subAdd{display:block;margin:0 0 14px 52px;padding:0 8px}

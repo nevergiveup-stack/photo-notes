@@ -22,7 +22,7 @@
 
 - **加照片**：直接拍照、貼上截圖，或從相簿選照片。
 - **寫說明**：寫下為什麼想記住它，也可以不寫。
-- **選主題**：書單、電影、餐廳、待辦、想買，也可以自己新增、改名或刪除。
+- **選主題**：書單、電影、餐廳、待辦、想買，也可以自己新增：選主題時按「新增主題」就行。改名或刪除請到「管理」。
 - **分子清單**：主題底下還能再細分，例如餐廳分成台南和高雄。點進主題後按「新增子清單」就可以，不分也沒關係。
 - **找照片**：點主題、搜尋文字或選日期，用畫廊或條列檢視。
 - **標記完成**：書借到了、店去過了，按照片右上角的圓圈就會收起來。
@@ -78,7 +78,7 @@ Sign in with the same account on your phone and computer, and your photos stay i
 
 - **Add a photo**: 「拍照」 (Take photo), 「貼上」 (Paste a screenshot) or 「選照片」 (Choose photos).
 - **Write a note**: jot down why you want to remember it, or leave it blank. Then tap 「存起來」 (Save).
-- **Pick a topic**: Books (書單), Films (電影), Restaurants (餐廳), To-do (待辦) and Shopping (想買) are there to start with. You can add, rename or delete topics under 「管理」 (Manage).
+- **Pick a topic**: Books (書單), Films (電影), Restaurants (餐廳), To-do (待辦) and Shopping (想買) are there to start with. Tap 「新增主題」 (New topic) to add your own, and rename or delete topics under 「管理」 (Manage).
 - **Add sub-lists**: split a topic further if you like, for example Restaurants into Tainan and Kaohsiung. Open the topic and tap 「新增子清單」 (New sub-list). This is optional.
 - **Find a photo**: tap a topic, search the text or filter by date, and view the results as a gallery (畫廊) or a list (條列).
 - **Mark it done**: borrowed the book or tried the restaurant? Tap the circle at the top right of the photo to tuck it away.

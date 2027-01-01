@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = 9;
+const VERSION = 10;
 const $ = id => document.getElementById(id);
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13l5 5L20 6"/></svg>';
 const COLORS = ['#e8bdb5', '#b9b4d6', '#a6c4b3', '#9cbfd2', '#e6c49f', '#ddd096', '#7fa9a3', '#caa9b7'];
@@ -224,7 +224,11 @@ function render() {
     ui.topic = t.id; ui.sub = 'all'; limit = PAGE; render();
     $('tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   } })));
-  $('tabs').append(el('button', { className: 'plus', textContent: '新增主題', onclick: () => { openSettings(); $('topicNew').focus(); } }));
+  $('tabs').append(el('button', { className: 'plus', textContent: '新增主題', onclick: guard(async () => {
+    const t = await newTopic(); if (!t) return;
+    ui.topic = t; ui.sub = 'all'; limit = PAGE; render();
+    $('tabs').querySelector('[aria-current=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }) }));
   $('tabs').scrollLeft = x;
   for (const g of ['status', 'view']) for (const b of $(g).children) b.setAttribute('aria-pressed', b.dataset.v === ui[g]);
   $('range').value = ui.range; $('sort').value = ui.sort; $('custom').hidden = ui.range !== 'custom';
@@ -302,6 +306,16 @@ async function saveTopic(t) {
   topics = Drive.mergeTopics(await DB.kv('topics') || topics, [{ ...t, updated: Date.now() }]);
   await DB.setKv('topics', topics); tell(); scheduleSync(); render();
 }
+// 新增主題並回傳 id；同名的直接沿用，取消則回傳空字串。
+async function newTopic(name) {
+  name ||= await ask('新增主題', '新增', '例如：展覽');
+  if (!name) return '';
+  const same = live().find(t => t.name === name);
+  if (same) return same.id;
+  const used = live().map(t => newColor(t.color)), id = newId().slice(0, 8);
+  await saveTopic({ id, name, color: COLORS.find(c => !used.includes(c)) || COLORS[topics.length % COLORS.length], pos: Date.now() });
+  return id;
+}
 // 回傳子清單的 id；同名的直接沿用，取消則回傳空字串。
 async function newSub(parent) {
   const name = await ask(`在「${topicOf(parent).name}」底下新增子清單`, '新增', '例如：台南');
@@ -324,7 +338,9 @@ if (channel) channel.onmessage = guard(async () => { await load(); render(); });
 /* ---------- 新增 ---------- */
 function chips(box, current, pick) {
   const list = live(), id = list.some(t => t.id === current) ? current : '';
-  box.replaceChildren(...[...list, topicOf('')].map(t => el('button', { type: 'button', role: 'radio', textContent: t.name, css: { '--c': safeColor(t.color) }, aria: { checked: t.id === id }, onclick: () => { chips(box, t.id, pick); pick(t.id); } })));
+  const redo = t => { chips(box, t, pick); pick(t); };
+  box.replaceChildren(...[...list, topicOf('')].map(t => el('button', { type: 'button', role: 'radio', textContent: t.name, css: { '--c': safeColor(t.color) }, aria: { checked: t.id === id }, onclick: () => redo(t.id) })),
+    el('button', { type: 'button', className: 'plus', textContent: '新增主題', onclick: guard(async () => { const t = await newTopic(); if (t) redo(t); }) }));
 }
 // 主題加上底下的子清單。換主題時，子清單會重設為不指定。
 function placePicker(topicBox, subBox, topic, sub, pick) {
@@ -525,8 +541,7 @@ $('topicForm').onsubmit = guard(async e => {
   e.preventDefault();
   const name = $('topicNew').value.trim(); if (!name) return;
   if (live().some(t => t.name === name)) return toast('已經有這個主題');
-  const used = live().map(t => newColor(t.color));
-  await saveTopic({ id: newId().slice(0, 8), name, color: COLORS.find(c => !used.includes(c)) || COLORS[topics.length % COLORS.length], pos: Date.now() });
+  await newTopic(name);
   $('topicNew').value = ''; drawSettings();
 });
 
