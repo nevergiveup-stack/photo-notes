@@ -47,7 +47,8 @@ const Drive = (() => {
 
   async function call(url, opt = {}) {
     if (!ready()) throw new Error('需要重新登入');
-    const r = await fetch(url, { ...opt, headers: { ...opt.headers, Authorization: `Bearer ${token.value}` } });
+    // 手機切到背景時連線可能卡住，設上限才不會一直停在「同步中」
+    const r = await fetch(url, { ...opt, signal: AbortSignal.timeout?.(opt.body instanceof Blob ? 120e3 : 30e3), headers: { ...opt.headers, Authorization: `Bearer ${token.value}` } });
     if (r.ok) return r;
     if (r.status === 401) keep(null);
     const body = await r.json().catch(() => null);

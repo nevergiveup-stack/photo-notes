@@ -14,7 +14,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chiron+GoRound+TC:wght@400..900&display=swap" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <header id="band" class="wrap">
@@ -49,6 +49,7 @@
 </header>
 
 <main class="wrap">
+  <p id="stale" role="status" hidden><span></span> <button></button></p>
   <div id="notice" hidden></div>
   <div id="tools">
     <input id="q" type="search" placeholder="搜尋說明、主題" aria-label="搜尋" autocomplete="off" enterkeyhint="search">
@@ -129,10 +130,10 @@
 
 <dialog id="ask" aria-labelledby="askText"><form id="askForm"><p id="askText"></p><input id="askInput" maxlength="12" autocomplete="off" aria-labelledby="askText" hidden><div class="row"><button type="button" class="btn" id="askNo">取消</button><button class="btn go" id="askYes"></button></div></form></dialog>
 
-<script src="config.js?v=11"></script>
-<script src="db.js?v=11"></script>
-<script src="drive.js?v=11"></script>
-<script src="samples.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<script src="config.js?v=12"></script>
+<script src="db.js?v=12"></script>
+<script src="drive.js?v=12"></script>
+<script src="samples.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

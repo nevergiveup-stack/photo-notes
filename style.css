@@ -141,3 +141,6 @@ dialog .btn.go{width:100%;margin-top:16px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #add kbd{font:600 14px/1 system-ui,sans-serif;color:var(--soft);margin-left:7px}
 footer{margin-top:36px;text-align:center;line-height:2}
+#stale{margin:6px 0 12px;padding:8px 18px;border-radius:22px;background:#ffe9c9d9;box-shadow:inset 0 0 0 1px #d99a4a99;font-size:15px}
+#stale button{font-weight:700;text-decoration:underline;min-height:44px;padding:0 2px}
+#sync.alert{box-shadow:var(--up),0 0 0 2px #d99a4a}

@@ -29,6 +29,7 @@
 | `app.js` | 畫面、拍照、貼上、篩選 |
 | `drive.js` | Google 登入與 Drive 同步 |
 | `db.js` | 瀏覽器內的資料庫 |
+| `version.txt` | 目前版號。改版時和 `app.js` 的 `VERSION`、`sw.js` 一起更新，開著的網頁才會自動換新版 |
 | `sw.js` | 離線開啟、接收 Android 分享的圖片 |
 | `style.css` | 外觀，顏色集中在最上面的變數 |
 
